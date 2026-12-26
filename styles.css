@@ -1,0 +1,302 @@
+/* ==========================================================================
+   F1TR Simülasyon Ligi v2.0 — Obsidian & Titanium Broadcast Theme
+   Modüler & Hafif CSS — Sıfır Tailwind Şişkinliği
+   ========================================================================== */
+
+:root {
+  --bg-base: #07080C;
+  --bg-surface: #0D1017;
+  --bg-elevated: #131823;
+  --bg-glass: rgba(16, 20, 30, 0.78);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --accent-red: #E10600;
+  --accent-gold: #F5C451;
+  --accent-silver: #CBD5E1;
+  --accent-bronze: #D98A4E;
+  --text-primary: #F4F6FA;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Soft Atmospheric Backdrop (replaces busy legacy grid) */
+.f1tr-backdrop {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 15% -5%, rgba(225, 6, 0, 0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 40% at 88% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 60%),
+    linear-gradient(180deg, #090B10 0%, #07080C 100%);
+}
+
+/* Broadcast Panel */
+.panel-obsidian {
+  background: linear-gradient(180deg, rgba(18, 22, 33, 0.94) 0%, rgba(12, 15, 22, 0.96) 100%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.panel-subtle {
+  background: rgba(15, 19, 28, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+
+/* ==========================================================================
+   WCC / TAKIMLAR ARAÇ KARTLARI (Araç tasarımları korundu, palet rafine edildi)
+   ========================================================================== */
+.wcc-car-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(100deg, var(--team-tint-start) 0%, rgba(13, 16, 23, 0.94) 48%, rgba(10, 12, 18, 0.98) 100%);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wcc-car-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--team-border-hover);
+  box-shadow: 0 18px 40px -12px var(--team-glow);
+}
+
+.wcc-car-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--team-color);
+  box-shadow: 0 0 18px var(--team-color);
+}
+
+.wcc-car-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 46% 80% at 68% 55%, var(--team-car-aura) 0%, transparent 72%);
+}
+
+.wcc-car-img {
+  filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.85));
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.wcc-car-card:hover .wcc-car-img {
+  transform: translateX(-6px) scale(1.03);
+}
+
+.wcc-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.wcc-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--team-color) 0%, var(--team-color-light) 100%);
+  box-shadow: 0 0 12px var(--team-glow);
+}
+
+/* ==========================================================================
+   YENİLENEN KARİYER & WDC TABLOSU (Temiz, Modern, Göz Yormayan)
+   ========================================================================== */
+.career-table-wrap {
+  background: linear-gradient(180deg, #0D1017 0%, #0A0C12 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.career-table th {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7E8CA3;
+  padding: 14px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.career-row {
+  position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  transition: background-color 0.16s ease;
+  cursor: pointer;
+}
+
+.career-row:last-child { border-bottom: none; }
+
+.career-row:hover {
+  background-color: rgba(255, 255, 255, 0.035);
+}
+
+.career-row.rank-1 {
+  background: linear-gradient(90deg, rgba(245, 196, 81, 0.09) 0%, rgba(245, 196, 81, 0.015) 38%, transparent 75%);
+}
+.career-row.rank-2 {
+  background: linear-gradient(90deg, rgba(203, 213, 225, 0.065) 0%, rgba(203, 213, 225, 0.01) 35%, transparent 70%);
+}
+.career-row.rank-3 {
+  background: linear-gradient(90deg, rgba(217, 138, 78, 0.07) 0%, rgba(217, 138, 78, 0.01) 35%, transparent 70%);
+}
+
+/* Minimalist Team Micro-Chip (replaces loud neon rainbow boxes) */
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #CBD5E1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.team-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* Champion Crown Pill */
+.champ-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.22) 0%, rgba(217, 119, 6, 0.14) 100%);
+  border: 1px solid rgba(245, 196, 81, 0.42);
+  color: #FDE047;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+/* Points Pill */
+.pts-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #FFFFFF;
+}
+
+.career-row.rank-1 .pts-badge {
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.22), rgba(245, 158, 11, 0.12));
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #FDE68A;
+}
+
+.allstar-cutoff td {
+  padding: 0 !important;
+  border: none !important;
+}
+
+/* Breaking News Ticker */
+@keyframes f1trTicker {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: f1trTicker 32s linear infinite;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* Live Pulse */
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.25); }
+}
+
+.live-dot {
+  animation: livePulse 1.4s ease-in-out infinite;
+}
+
+/* Champion Gold Card */
+.champion-gold-card {
+  background:
+    radial-gradient(ellipse at top right, rgba(245, 196, 81, 0.16) 0%, transparent 55%),
+    radial-gradient(ellipse at bottom left, rgba(225, 6, 0, 0.11) 0%, transparent 55%),
+    linear-gradient(155deg, #151A26 0%, #0B0E15 100%);
+  border: 1px solid rgba(245, 196, 81, 0.25);
+}
+
+/* Tabular Numbers */
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Scrollbar */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #090B10; }
+::-webkit-scrollbar-thumb { background: #232A3B; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+/* Form controls */
+.f1-input {
+  width: 100%;
+  background: #0B0E15;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #F8FAFC;
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.f1-input:focus {
+  outline: none;
+  border-color: rgba(225, 6, 0, 0.65);
+  box-shadow: 0 0 0 3px rgba(225, 6, 0, 0.14);
+}
+
+/* Export mode ensures desktop columns stay visible */
+.export-capture-mode {
+  background: #07080C !important;
+  padding: 20px !important;
+  border-radius: 18px !important;
+}
