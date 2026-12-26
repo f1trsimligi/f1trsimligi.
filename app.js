@@ -14,7 +14,8 @@ window.F1TRApp = (function() {
   let archiveSeason = "Dördüncü Sezon";
   let weeklySeason = "Dördüncü Sezon";
   let weeklyMode = "race"; // race | quali
-  let profilePilot = "@semikonen";
+  let profilePilot = "@believeincl1";
+  let profileSeason = "ALL";
   let h2hP1 = "@xyreus1";
   let h2hP2 = "@believeincl1";
   let h2hSeason = "ALL";
@@ -798,7 +799,7 @@ window.F1TRApp = (function() {
           <td class="sticky-col-rank py-2.5 pl-2.5 pr-1 text-center font-racing font-bold text-xs text-slate-400 w-[34px]">${String(rank).padStart(2, "0")}</td>
           <td class="sticky-col-pilot py-2.5 px-2 whitespace-nowrap">
             <div class="flex items-center gap-1.5">
-              <span class="w-4 h-4 inline-flex items-center justify-center shrink-0" style="color:${tm.color};">${tm.logoSvg}</span>
+              ${window.renderTeamLogoImg(d.currentTeam, "h-3.5 w-auto max-w-[18px] object-contain shrink-0")}
               <span class="font-bold text-xs text-white max-w-[105px] sm:max-w-none truncate">${d.pilot}</span>
             </div>
           </td>
@@ -861,129 +862,236 @@ window.F1TRApp = (function() {
     if (!allDrivers.some(d => d.pilot === profilePilot) && allDrivers[0]) {
       profilePilot = allDrivers[0].pilot;
     }
+    const seasonsList = window.F1TREngine.getSeasonsList(stateData);
     const prof = window.F1TREngine.getPilotProfile(stateData, profilePilot);
-    const o = prof.overall;
-    if (!o) {
+    const overall = prof.overall;
+    if (!overall) {
       container.innerHTML = `<div class="panel-obsidian rounded-2xl p-10 text-center text-slate-400">Pilot bulunamadı.</div>`;
       return;
     }
 
-    const lastTeam = o.teams[o.teams.length - 1] || o.currentTeam;
-    const tm = window.getTeamMeta(lastTeam);
+    // Build season cards (Tüm Zamanlar + each main season the pilot raced in)
+    const isAll = profileSeason === "ALL";
+    const activeSeasonObj = isAll ? null : prof.seasons.find(x => x.season === profileSeason);
+    if (!isAll && !activeSeasonObj) profileSeason = "ALL";
 
-    // Recent race history of this pilot
-    const pilotRaces = [];
+    const viewStats = (profileSeason === "ALL") ? overall : activeSeasonObj.stats;
+    const viewTeam = (profileSeason === "ALL")
+      ? (overall.teams[overall.teams.length - 1] || overall.currentTeam)
+      : activeSeasonObj.stats.currentTeam;
+    const tm = window.getTeamMeta(viewTeam);
+    const fallbackCar = window.getFallbackCarDataUri(viewTeam);
+
+    // Compute Saturday (Qualifying) & Sunday (Race) detailed metrics for selected scope
+    let qStarts = 0, qPoles = 0, q3 = 0, q2 = 0, q1 = 0, qSum = 0, bestGrid = 99;
+    let gridFinishDiffSum = 0, gridFinishCommon = 0;
+    const scopedRaces = [];
+
     (stateData.races || []).forEach(r => {
       if (!window.F1TREngine.isMainSeason(r.season) || r.scoring === "none") return;
-      const idx = (r.results || []).findIndex(x => x.pilot === o.pilot);
-      if (idx !== -1) {
-        const res = r.results[idx];
-        const qIdx = (r.qualifying || []).findIndex(q => q.pilot === o.pilot);
-        pilotRaces.push({
+      if (profileSeason !== "ALL" && r.season !== profileSeason) return;
+
+      const rIdx = (r.results || []).findIndex(x => x.pilot === profilePilot);
+      const qIdx = (r.qualifying || []).findIndex(x => x.pilot === profilePilot);
+
+      if (qIdx !== -1) {
+        const gPos = qIdx + 1;
+        qStarts++;
+        qSum += gPos;
+        if (gPos < bestGrid) bestGrid = gPos;
+        if (gPos === 1) qPoles++;
+        if (gPos <= 10) q3++;
+        else if (gPos <= 15) q2++;
+        else q1++;
+      }
+
+      if (rIdx !== -1) {
+        const res = r.results[rIdx];
+        const fPos = rIdx + 1;
+        if (qIdx !== -1) {
+          gridFinishDiffSum += ((qIdx + 1) - fPos);
+          gridFinishCommon++;
+        }
+        scopedRaces.push({
           id: r.id, season: r.season, raceName: r.raceName,
-          pos: idx + 1, dnf: !!res.dnf,
+          pos: fPos, dnf: !!res.dnf,
           grid: qIdx !== -1 ? qIdx + 1 : null,
-          team: window.F1TREngine.getPilotTeam(stateData, r.season, o.pilot, res.team),
-          pole: r.pole === o.pilot, fl: r.fastestLap === o.pilot
+          team: window.F1TREngine.getPilotTeam(stateData, r.season, profilePilot, res.team),
+          pole: r.pole === profilePilot, fl: r.fastestLap === profilePilot
         });
       }
     });
 
+    const rStarts = viewStats.races || 0;
+    const ptsPerRace = rStarts ? (viewStats.points / rStarts).toFixed(1) : "0.0";
+    const winPct = rStarts ? ((viewStats.wins / rStarts) * 100).toFixed(1) : "0.0";
+    const podPct = rStarts ? ((viewStats.podiums / rStarts) * 100).toFixed(1) : "0.0";
+    const flPct = rStarts ? ((viewStats.fl / rStarts) * 100).toFixed(1) : "0.0";
+    const finishRate = rStarts ? (((rStarts - (viewStats.dnfs || 0)) / rStarts) * 100).toFixed(1) : "0.0";
+    const avgGrid = qStarts ? (qSum / qStarts).toFixed(1) : "—";
+    const polePct = qStarts ? ((qPoles / qStarts) * 100).toFixed(1) : "0.0";
+    const q3Pct = qStarts ? ((q3 / qStarts) * 100).toFixed(1) : "0.0";
+    const q2Pct = qStarts ? ((q2 / qStarts) * 100).toFixed(1) : "0.0";
+    const q1Pct = qStarts ? ((q1 / qStarts) * 100).toFixed(1) : "0.0";
+    const avgDiff = gridFinishCommon ? (gridFinishDiffSum / gridFinishCommon) : 0;
+    const avgDiffStr = gridFinishCommon ? (avgDiff > 0 ? `+${avgDiff.toFixed(1)}` : avgDiff.toFixed(1)) : "—";
+    const avgDiffCls = avgDiff > 0 ? "text-emerald-400" : avgDiff < 0 ? "text-red-400" : "text-slate-300";
+
+    const seasonCardsHtml = `
+      <button onclick="window.F1TRApp.setProfileSeason('ALL')"
+              class="text-left min-w-[175px] p-3.5 rounded-xl border transition shrink-0 ${profileSeason === 'ALL' ? 'bg-emerald-500/15 border-emerald-400/60 shadow-lg' : 'bg-black/35 border-white/10 hover:border-white/25'}">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="font-racing text-[10px] font-bold uppercase tracking-wider text-emerald-300">🌐 KARİYER ÖZETİ</span>
+          <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[9.5px] text-slate-300">${prof.seasons.length} Sezon</span>
+        </div>
+        <div class="font-racing text-base font-black italic text-white">TÜM ZAMANLAR</div>
+        <div class="font-mono text-[11px] text-slate-400 mt-1">${overall.races} Yarış • <b class="text-emerald-300">${overall.points}p</b></div>
+      </button>
+      ${prof.seasons.map(item => {
+        const isChamp = (stateData.champions || []).some(c => c.driver === profilePilot && c.season === item.season);
+        const active = profileSeason === item.season;
+        const stm = window.getTeamMeta(item.stats.currentTeam);
+        return `
+          <button onclick="window.F1TRApp.setProfileSeason('${item.season}')"
+                  class="text-left min-w-[175px] p-3.5 rounded-xl border transition shrink-0 ${active ? 'bg-white/10 border-white/40 shadow-lg' : 'bg-black/35 border-white/10 hover:border-white/25'}"
+                  style="${active ? `border-color:${stm.color};box-shadow:0 0 18px ${stm.color}28;` : ''}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-racing text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">${item.season}</span>
+              ${isChamp ? `<span class="champ-pill !text-[9px] !px-1.5">🏆 ŞAMP</span>` : `<span class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[9.5px] text-slate-300">P${item.rank}</span>`}
+            </div>
+            <div class="flex items-center gap-1.5 mt-1">
+              ${window.renderTeamLogoImg(item.stats.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
+              <span class="font-racing text-sm font-bold italic text-white truncate">${item.stats.currentTeam}</span>
+            </div>
+            <div class="font-mono text-[11px] text-slate-400 mt-1.5">
+              ${item.stats.races}Y • <b class="text-white">${item.stats.points}p</b>
+              ${item.stats.wins ? ` • <span class="text-amber-300">${item.stats.wins}G</span>` : ""}
+              ${item.stats.podiums ? ` • <span class="text-cyan-300">${item.stats.podiums}P</span>` : ""}
+            </div>
+          </button>
+        `;
+      }).join("")}
+    `;
+
+    const statCard = (label, val, sub, valCls = "text-white") => `
+      <div class="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/[0.08] flex flex-col justify-between">
+        <div class="font-racing text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">${label}</div>
+        <div class="font-racing italic font-black text-2xl sm:text-3xl ${valCls} mt-1.5 leading-none tnum">${val}</div>
+        <div class="font-mono text-[10.5px] text-slate-500 mt-1.5">${sub}</div>
+      </div>
+    `;
+
     container.innerHTML = `
       <div class="space-y-5">
-        <!-- Pilot Selector Bar -->
-        <div class="panel-obsidian rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-1.5 h-6 rounded-full bg-emerald-400"></span>
-            <div>
-              <div class="font-racing text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">PİLOT PROFİLİ & KARİYER DOSYASI</div>
-              <div class="text-xs text-slate-400">Tüm zamanlar istatistikleri, sezon geçmişi ve yarış performansı</div>
+        <!-- Top Selector + Action Buttons -->
+        <div class="panel-obsidian rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex-1 max-w-md">
+              <div class="font-racing text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-400 mb-1.5">👤 PİLOT SEÇ (ÖZEL KARİYER & SEZON PROFİLİ)</div>
+              <select onchange="window.F1TRApp.setProfilePilot(this.value)" class="f1-input font-mono text-xs sm:text-sm">
+                ${allDrivers.map((d, i) => `<option value="${d.pilot}" ${d.pilot === profilePilot ? 'selected' : ''}>#${i + 1} ${d.pilot}${d.nickname ? ' [' + d.nickname + ']' : ''} — ${d.points} PTS</option>`).join("")}
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.F1TRApp.compareWithPilot('${overall.pilot}')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-racing font-bold uppercase tracking-wider text-white">⚔️ H2H Kıyasla</button>
+              <button onclick="window.F1TRApp.exportProfilePng()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-racing font-bold uppercase tracking-wider shadow">📸 Profili PNG İndir</button>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <select onchange="window.F1TRApp.setProfilePilot(this.value)" class="f1-input sm:!w-64 font-mono text-xs">
-              ${allDrivers.map((d, i) => `<option value="${d.pilot}" ${d.pilot === profilePilot ? 'selected' : ''}>#${i + 1} ${d.pilot} (${d.points} PTS)</option>`).join("")}
-            </select>
-            <button onclick="window.F1TRApp.compareWithPilot('${o.pilot}')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-racing font-bold uppercase tracking-wider text-white shrink-0">⚔️ H2H Kıyasla</button>
-          </div>
-        </div>
 
-        <!-- Hero Driver Card -->
-        <div class="panel-obsidian rounded-2xl p-6 relative overflow-hidden" style="border-color:${tm.color}44;background:linear-gradient(115deg, ${tm.tintStart} 0%, rgba(13,16,23,0.96) 52%, #090B10 100%);">
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-            <div class="flex items-start gap-4">
-              ${window.renderTeamBadgeSvg(lastTeam, 58)}
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-md bg-black/50 border border-white/10 font-mono text-xs font-bold text-amber-300">ALL-TIME #${prof.allTimeRank}</span>
-                  ${o.titleCount ? `<span class="champ-pill">🏆 ${o.titleCount}× ŞAMPİYON</span>` : ""}
-                </div>
-                <h2 class="font-racing text-3xl sm:text-4xl font-black italic text-white mt-1.5 leading-none">
-                  ${o.pilot} ${o.nickname ? `<span class="text-slate-400 text-xl not-italic font-bold">[${o.nickname}]</span>` : ""}
-                </h2>
-                <div class="flex flex-wrap gap-1.5 mt-3">
-                  ${o.teams.map(t => window.renderTeamChip(t)).join("")}
-                </div>
-              </div>
+          <!-- Season Cards Strip -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-racing text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300/90">PİLOTUN SEZONLARI • İNCELEMEK İSTEDİĞİN SEZONA TIKLA</span>
+              <span class="font-mono text-[10.5px] text-slate-400">${prof.seasons.length} Sezonda Kayıtlı</span>
             </div>
-
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 shrink-0">
-              ${[
-                ["PUAN", o.points, "text-amber-300"],
-                ["YARIŞ", o.races, "text-white"],
-                ["GAL", o.wins, "text-amber-300"],
-                ["POD", o.podiums, "text-cyan-300"],
-                ["POLE", o.poles, "text-white"],
-                ["ORT", o.races ? "P" + o.avgFinish.toFixed(1) : "—", "text-slate-200"]
-              ].map(([k, v, c]) => `
-                <div class="px-3 py-2.5 rounded-xl bg-black/45 border border-white/10 text-center min-w-[68px]">
-                  <div class="text-[9px] font-racing uppercase tracking-widest text-slate-400">${k}</div>
-                  <div class="font-racing text-xl font-bold ${c} mt-0.5 tnum">${v}</div>
-                </div>
-              `).join("")}
+            <div class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              ${seasonCardsHtml}
             </div>
           </div>
         </div>
 
-        <!-- Season Breakdown + Linked News -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-7 panel-obsidian rounded-2xl p-5 space-y-3">
-            <div class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-slate-400">SEZONLUK PERFORMANS</div>
-            ${prof.seasons.map(item => `
-              <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-black/35 border border-white/[0.06] text-xs">
-                <div class="flex items-center gap-3">
-                  ${window.renderTeamBadgeSvg(item.stats.currentTeam, 34)}
-                  <div>
-                    <div class="font-bold text-white">${item.season}</div>
-                    <div class="text-[11px] text-slate-400">${item.stats.currentTeam} • ${item.stats.races} Yarış</div>
+        <!-- Main Exportable Profile Card (CLEAN OBSIDIAN - NO CHECKERED GRID!) -->
+        <div id="profileExportArea" class="panel-obsidian rounded-2xl p-4 sm:p-6 space-y-5">
+          <!-- Team Gradient Banner with Official F1 Car -->
+          <div class="rounded-2xl p-4 sm:p-5 border relative overflow-hidden"
+               style="border-color:${tm.color}55;background:linear-gradient(100deg, ${tm.tintStart} 0%, rgba(13,16,23,0.95) 55%, rgba(9,11,16,0.98) 100%);">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative z-10">
+              <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                ${window.renderTeamBadgeSvg(viewTeam, 54)}
+                <div class="min-w-0">
+                  <div class="font-racing text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em]" style="color:${tm.colorLight};">
+                    ${profileSeason === "ALL" ? "TÜM ZAMANLAR KARİYER PROFİLİ" : profileSeason.toUpperCase() + " PROFİLİ"}
                   </div>
-                </div>
-                <div class="flex items-center gap-4 font-mono">
-                  <span class="px-2 py-0.5 rounded bg-white/5 text-slate-300">P${item.rank}</span>
-                  <span class="text-amber-300 font-bold hidden sm:inline">${item.stats.wins}G / ${item.stats.podiums}P</span>
-                  <span class="font-bold text-white text-sm">${item.stats.points} PTS</span>
+                  <div class="flex flex-wrap items-center gap-2 mt-1">
+                    <h2 class="font-racing italic font-black text-2xl sm:text-3xl text-white leading-none">${overall.pilot}</h2>
+                    ${overall.nickname ? `<span class="font-mono text-xs font-bold text-slate-400">[${overall.nickname}]</span>` : ""}
+                    ${overall.titleCount ? `<span class="champ-pill">🏆 ${"★".repeat(overall.titleCount)}</span>` : ""}
+                  </div>
+                  <div class="font-mono text-[11px] text-slate-300 mt-1.5">
+                    ${rStarts} Yarış • ${qStarts} Sıralama • <span style="color:${tm.colorLight};" class="font-bold">${viewTeam}</span>
+                  </div>
                 </div>
               </div>
-            `).join("")}
-          </div>
-
-          <div class="lg:col-span-5 panel-obsidian rounded-2xl p-5 space-y-3">
-            <div class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-slate-400">SON YARIŞLAR (${pilotRaces.length})</div>
-            <div class="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
-              ${pilotRaces.slice(0, 15).map(r => `
-                <div onclick="window.F1TRApp.openRaceModal('${r.id}')" class="cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/35 hover:bg-white/[0.06] border border-white/[0.05] text-xs transition">
-                  <div class="min-w-0">
-                    <div class="font-bold text-slate-100 truncate">${r.raceName} ${r.pole ? '●' : ''} ${r.fl ? '⚡' : ''}</div>
-                    <div class="text-[10px] text-slate-500">${r.season} • ${r.team}</div>
-                  </div>
-                  <div class="flex items-center gap-2 font-mono shrink-0">
-                    ${r.grid ? `<span class="text-[10px] text-slate-500">G:${r.grid}</span>` : ""}
-                    <span class="px-2 py-0.5 rounded font-bold ${r.dnf ? 'bg-red-600/25 text-red-300' : r.pos <= 3 ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-white'}">${r.dnf ? 'DNF' : 'P' + r.pos}</span>
-                  </div>
-                </div>
-              `).join("")}
+              <div class="flex items-center justify-center md:justify-end shrink-0">
+                <img src="${tm.carUrl || fallbackCar}" alt="${viewTeam} Car"
+                     onerror="this.onerror=null;this.src='${fallbackCar}';"
+                     class="w-full max-w-[230px] sm:max-w-[260px] h-auto object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.85)]">
+              </div>
             </div>
           </div>
+
+          <!-- YARIŞ PERFORMANSI (PAZAR) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-red-400">🏁 YARIŞ PERFORMANSI (PAZAR)</span>
+              <span class="font-mono text-[11px] text-slate-400">${rStarts} Start</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              ${statCard("TOPLAM PUAN", viewStats.points, `Yarış Başına ${ptsPerRace}p`, "text-white")}
+              ${statCard("GALİBİYET (P1)", viewStats.wins, `%${winPct} Galibiyet Oranı`, "text-amber-300")}
+              ${statCard("PODYUM (İLK 3)", viewStats.podiums, `%${podPct} Podyum Oranı`, "text-cyan-300")}
+              ${statCard("EN HIZLI TUR (EHT)", viewStats.fl, `%${flPct} EHT Oranı`, "text-purple-300")}
+              ${statCard("BİTİRME ORANI", `%${finishRate}`, `${viewStats.dnfs || 0} DNF / ${rStarts} Yarış`, "text-emerald-400")}
+              ${statCard("ORT. / EN İYİ BİTİŞ", rStarts ? `P${viewStats.avgFinish.toFixed(1)}` : "—", viewStats.bestFinish < 99 ? `En İyi: P${viewStats.bestFinish}` : "—", "text-white")}
+            </div>
+          </div>
+
+          <!-- SIRALAMA PERFORMANSI (CUMARTESİ) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-amber-300">⏱️ SIRALAMA PERFORMANSI (CUMARTESİ)</span>
+              <span class="font-mono text-[11px] text-slate-400">${qStarts} Kayıtlı Sıralama</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              ${statCard("POLE POZİSYONU", qPoles, `%${polePct} Pole Oranı`, "text-amber-300")}
+              ${statCard("Q3 (İLK 10)", q3, `%${q3Pct} Q3 Oranı`, "text-emerald-400")}
+              ${statCard("Q2 (P11-P15)", q2, `%${q2Pct} Q2 Oranı`, "text-cyan-300")}
+              ${statCard("Q1 (P16-P20)", q1, `%${q1Pct} Q1 Oranı`, "text-red-400")}
+              ${statCard("ORT. / EN İYİ GRİD", avgGrid !== "—" ? `P${avgGrid}` : "—", bestGrid < 99 ? `En İyi: P${bestGrid}` : "—", "text-amber-200")}
+              ${statCard("GRİD → BİTİŞ FARKI", avgDiffStr, `${gridFinishCommon} Ortak Kayıt Ort.`, avgDiffCls)}
+            </div>
+          </div>
+
+          <!-- Son Yarışlar -->
+          ${scopedRaces.length ? `
+            <div class="pt-2 border-t border-white/[0.07] space-y-2">
+              <div class="font-racing text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">YARIŞ GEÇMİŞİ (${scopedRaces.length})</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[240px] overflow-y-auto pr-1">
+                ${scopedRaces.slice(0, 18).map(r => `
+                  <div onclick="window.F1TRApp.openRaceModal('${r.id}')" class="cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/35 hover:bg-white/[0.06] border border-white/[0.06] text-xs transition">
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-100 truncate">${r.raceName} ${r.pole ? '●' : ''} ${r.fl ? '⚡' : ''}</div>
+                      <div class="text-[10px] text-slate-500">${r.season} • ${r.team}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 font-mono shrink-0">
+                      ${r.grid ? `<span class="text-[10px] text-slate-500">G:${r.grid}</span>` : ""}
+                      <span class="px-2 py-0.5 rounded font-bold ${r.dnf ? 'bg-red-600/25 text-red-300' : r.pos <= 3 ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-white'}">${r.dnf ? 'DNF' : 'P' + r.pos}</span>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
         </div>
       </div>
     `;
@@ -1447,7 +1555,20 @@ window.F1TRApp = (function() {
     setWeeklySeason(s) { weeklySeason = s; renderCurrentTab(); },
     setWeeklyMode(m) { weeklyMode = m; renderCurrentTab(); },
     compareWithPilot(p) { h2hP1 = p; activeTab = 'h2h'; renderCurrentTab(); window.scrollTo({top:0,behavior:'smooth'}); },
-    setProfilePilot(p) { profilePilot = p; renderCurrentTab(); },
+    setProfilePilot(p) { profilePilot = p; profileSeason = 'ALL'; renderCurrentTab(); },
+    setProfileSeason(s) { profileSeason = s; renderCurrentTab(); },
+    exportProfilePng() {
+      const node = document.getElementById("profileExportArea");
+      if (!node || typeof htmlToImage === "undefined") { toast("PNG motoru hazır değil."); return; }
+      toast("Profil PNG hazırlanıyor...");
+      htmlToImage.toPng(node, { pixelRatio: 2, backgroundColor: "#07080C", cacheBust: true }).then(url => {
+        const a = document.createElement("a");
+        a.download = `F1TR_Profil_${profilePilot.replace('@','')}.png`;
+        a.href = url;
+        a.click();
+        toast("Profil PNG indirildi!");
+      }).catch(() => toast("PNG oluşturulurken hata oluştu."));
+    },
     setH2H(p1, p2, s) {
       if (p1) h2hP1 = p1;
       if (p2) h2hP2 = p2;
