@@ -12,6 +12,8 @@ window.F1TRApp = (function() {
   let standingsMode = "drivers"; // drivers | teams
   let driverSearch = "";
   let archiveSeason = "Dördüncü Sezon";
+  let weeklySeason = "Dördüncü Sezon";
+  let profilePilot = "@semikonen";
   let h2hP1 = "@xyreus1";
   let h2hP2 = "@believeincl1";
   let h2hSeason = "ALL";
@@ -189,10 +191,7 @@ window.F1TRApp = (function() {
         const rankTextCls = realRank === 1 ? "text-amber-300" : realRank === 2 ? "text-slate-200" : realRank === 3 ? "text-orange-300" : "text-slate-500";
         const stars = d.titleCount > 0 ? `<span class="champ-pill" title="${d.titles.map(t => t.season).join(', ')}">🏆 ${"★".repeat(d.titleCount)}</span>` : "";
 
-        const teamChips = d.teams.map(tName => {
-          const m = window.getTeamMeta(tName);
-          return `<span class="team-chip"><span class="team-chip-dot" style="background:${m.color}"></span>${m.shortName}</span>`;
-        }).join("");
+        const teamChips = d.teams.map(tName => window.renderTeamChip(tName)).join("");
 
         const cutoffHtml = (isAllTime && !query && realRank === 20 && st.drivers.length > 20) ? `
           <tr class="allstar-cutoff">
@@ -625,7 +624,7 @@ window.F1TRApp = (function() {
                     <span class="text-lg">🏆</span>
                   </div>
                   <div class="font-racing text-2xl font-black italic text-white">${c.driver}</div>
-                  ${tm ? `<div class="mt-2 inline-flex items-center gap-1.5 team-chip"><span class="team-chip-dot" style="background:${tm.color}"></span>${tm.displayName}</div>` : `<div class="mt-2 text-[11px] font-racing uppercase tracking-wider text-amber-200/70">Özel Turnuva Zaferi</div>`}
+                  ${tm ? `<div class="mt-2">${window.renderTeamChip(c.team)}</div>` : `<div class="mt-2 text-[11px] font-racing uppercase tracking-wider text-amber-200/70">Özel Turnuva Zaferi</div>`}
                   ${c.note ? `<p class="text-xs text-slate-300 mt-3 italic opacity-85">${c.note}</p>` : ""}
                 </div>
               `;
@@ -696,12 +695,282 @@ window.F1TRApp = (function() {
     `;
   }
 
+
+  function shortGpCode(name) {
+    if (!name) return "GP";
+    const map = {
+      "bahreyn": "BHR", "suudi": "SAU", "avustralya": "AUS", "japonya": "JPN",
+      "çin": "CHN", "miami": "MIA", "imola": "IMO", "monaco": "MON",
+      "kanada": "CAN", "ispanya": "ESP", "barcelona": "ESP", "avusturya": "AUT",
+      "silverstone": "GBR", "macaristan": "HUN", "belçika": "BEL", "monza": "ITA",
+      "azerbaycan": "AZE", "abd": "USA", "brezilya": "BRA", "katar": "QAT",
+      "abu dhabi": "ABU"
+    };
+    const low = name.toLowerCase();
+    for (const [k, v] of Object.entries(map)) {
+      if (low.includes(k)) return low.includes("sprint") ? v + "·S" : v;
+    }
+    return name.replace(/\s*GP$/i, "").slice(0, 3).toUpperCase();
+  }
+
+  function renderWeekly(container) {
+    const seasons = window.F1TREngine.getSeasonsList(stateData);
+    if (!seasons.includes(weeklySeason) && seasons.length) weeklySeason = seasons[0];
+
+    // Chronological order (oldest race first -> R1, R2, ... Final)
+    const races = (stateData.races || [])
+      .filter(r => r.season === weeklySeason && r.scoring !== "none")
+      .slice()
+      .reverse();
+
+    const st = window.F1TREngine.computeStandings(stateData, weeklySeason);
+
+    const headerCols = races.map((r, idx) => `
+      <th class="text-center px-2 py-3 cursor-pointer hover:text-white transition" onclick="window.F1TRApp.openRaceModal('${r.id}')" title="${r.raceName}">
+        <div class="text-[9px] text-slate-500 font-mono">H${idx + 1}</div>
+        <div class="text-[11px] font-racing font-bold text-slate-200">${shortGpCode(r.raceName)}</div>
+      </th>
+    `).join("");
+
+    const rowsHtml = st.drivers.map((d, idx) => {
+      const rank = idx + 1;
+      const tm = window.getTeamMeta(d.currentTeam);
+      const cells = races.map(r => {
+        const rIdx = (r.results || []).findIndex(x => x.pilot === d.pilot);
+        if (rIdx === -1) return `<td class="px-1.5 py-2.5 text-center font-mono text-[11px] text-slate-700">—</td>`;
+        const entry = r.results[rIdx];
+        const pos = rIdx + 1;
+        const isPole = r.pole === d.pilot;
+        const isFl = r.fastestLap === d.pilot;
+
+        let cellCls = "bg-white/[0.03] text-slate-400";
+        let label = "P" + pos;
+        if (entry.dnf) {
+          cellCls = "bg-red-600/20 text-red-400 border border-red-500/30 font-bold";
+          label = "DNF";
+        } else if (pos === 1) {
+          cellCls = "bg-amber-400/25 text-amber-300 border border-amber-400/50 font-black";
+        } else if (pos === 2) {
+          cellCls = "bg-slate-200/20 text-white border border-slate-300/40 font-bold";
+        } else if (pos === 3) {
+          cellCls = "bg-orange-400/20 text-orange-300 border border-orange-400/40 font-bold";
+        } else if (pos <= 10) {
+          cellCls = "bg-emerald-500/12 text-emerald-300 border border-emerald-500/20 font-semibold";
+        }
+
+        const dots = (isPole ? '<span title="Pole" class="text-[8px] text-amber-300">●</span>' : '') +
+                     (isFl ? '<span title="En Hızlı Tur" class="text-[8px] text-purple-400">⚡</span>' : '');
+
+        return `
+          <td class="px-1 py-2 text-center">
+            <div onclick="window.F1TRApp.openRaceModal('${r.id}')" class="cursor-pointer inline-flex flex-col items-center justify-center min-w-[38px] h-8 rounded-lg font-mono text-[11px] leading-none ${cellCls} hover:scale-105 transition">
+              <span>${label}</span>
+              ${dots ? `<span class="flex gap-0.5 mt-0.5">${dots}</span>` : ""}
+            </div>
+          </td>
+        `;
+      }).join("");
+
+      return `
+        <tr class="career-row" onclick="window.F1TRApp.openPilotProfile('${d.pilot}')">
+          <td class="py-2.5 pl-3 pr-1 text-center font-racing font-bold text-xs text-slate-400 w-9">${String(rank).padStart(2, "0")}</td>
+          <td class="py-2.5 px-2.5 whitespace-nowrap">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 inline-flex items-center justify-center shrink-0" style="color:${tm.color};">${tm.logoSvg}</span>
+              <span class="font-bold text-xs text-white">${d.pilot}</span>
+            </div>
+          </td>
+          ${cells}
+          <td class="py-2.5 pl-2 pr-4 text-right font-racing font-bold text-sm text-white tnum">${d.points}</td>
+        </tr>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5">
+            ${seasons.map(s => `
+              <button onclick="window.F1TRApp.setWeeklySeason('${s}')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${weeklySeason === s ? 'bg-white text-slate-950 shadow' : 'bg-white/5 text-slate-400 hover:text-white'}">
+                ${s}
+              </button>
+            `).join("")}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[10.5px] font-mono text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300">P1</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">P4–P10 Puan</span>
+            <span class="px-2 py-0.5 rounded bg-red-600/20 text-red-400">DNF</span>
+            <span>● Pole • ⚡ EHT</span>
+          </div>
+        </div>
+
+        <div class="career-table-wrap">
+          <div class="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="w-1.5 h-6 rounded-full bg-red-600"></span>
+              <h2 class="font-racing text-base sm:text-lg font-bold italic uppercase tracking-wide text-white">${weeklySeason.toUpperCase()} — HAFTA HAFTA SONUÇ MATRİSİ</h2>
+            </div>
+            <span class="font-mono text-xs text-slate-400">${races.length} Hafta</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse career-table">
+              <thead>
+                <tr>
+                  <th class="text-center w-9">#</th>
+                  <th class="text-left">Pilot</th>
+                  ${headerCols}
+                  <th class="text-right pr-4">Puan</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml || `<tr><td colspan="${races.length + 3}" class="py-10 text-center text-sm text-slate-500">Bu sezonda henüz yarış kaydı yok.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProfile(container) {
+    const allDrivers = window.F1TREngine.computeStandings(stateData, "ALL").drivers;
+    if (!allDrivers.some(d => d.pilot === profilePilot) && allDrivers[0]) {
+      profilePilot = allDrivers[0].pilot;
+    }
+    const prof = window.F1TREngine.getPilotProfile(stateData, profilePilot);
+    const o = prof.overall;
+    if (!o) {
+      container.innerHTML = `<div class="panel-obsidian rounded-2xl p-10 text-center text-slate-400">Pilot bulunamadı.</div>`;
+      return;
+    }
+
+    const lastTeam = o.teams[o.teams.length - 1] || o.currentTeam;
+    const tm = window.getTeamMeta(lastTeam);
+
+    // Recent race history of this pilot
+    const pilotRaces = [];
+    (stateData.races || []).forEach(r => {
+      if (!window.F1TREngine.isMainSeason(r.season) || r.scoring === "none") return;
+      const idx = (r.results || []).findIndex(x => x.pilot === o.pilot);
+      if (idx !== -1) {
+        const res = r.results[idx];
+        const qIdx = (r.qualifying || []).findIndex(q => q.pilot === o.pilot);
+        pilotRaces.push({
+          id: r.id, season: r.season, raceName: r.raceName,
+          pos: idx + 1, dnf: !!res.dnf,
+          grid: qIdx !== -1 ? qIdx + 1 : null,
+          team: window.F1TREngine.getPilotTeam(stateData, r.season, o.pilot, res.team),
+          pole: r.pole === o.pilot, fl: r.fastestLap === o.pilot
+        });
+      }
+    });
+
+    container.innerHTML = `
+      <div class="space-y-5">
+        <!-- Pilot Selector Bar -->
+        <div class="panel-obsidian rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-1.5 h-6 rounded-full bg-emerald-400"></span>
+            <div>
+              <div class="font-racing text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">PİLOT PROFİLİ & KARİYER DOSYASI</div>
+              <div class="text-xs text-slate-400">Tüm zamanlar istatistikleri, sezon geçmişi ve yarış performansı</div>
+            </div>
+          </div>
+          <select onchange="window.F1TRApp.setProfilePilot(this.value)" class="f1-input sm:!w-72 font-mono text-xs">
+            ${allDrivers.map((d, i) => `<option value="${d.pilot}" ${d.pilot === profilePilot ? 'selected' : ''}>#${i + 1} ${d.pilot} (${d.points} PTS)</option>`).join("")}
+          </select>
+        </div>
+
+        <!-- Hero Driver Card -->
+        <div class="panel-obsidian rounded-2xl p-6 relative overflow-hidden" style="border-color:${tm.color}44;background:linear-gradient(115deg, ${tm.tintStart} 0%, rgba(13,16,23,0.96) 52%, #090B10 100%);">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div class="flex items-start gap-4">
+              ${window.renderTeamBadgeSvg(lastTeam, 58)}
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-md bg-black/50 border border-white/10 font-mono text-xs font-bold text-amber-300">ALL-TIME #${prof.allTimeRank}</span>
+                  ${o.titleCount ? `<span class="champ-pill">🏆 ${o.titleCount}× ŞAMPİYON</span>` : ""}
+                </div>
+                <h2 class="font-racing text-3xl sm:text-4xl font-black italic text-white mt-1.5 leading-none">
+                  ${o.pilot} ${o.nickname ? `<span class="text-slate-400 text-xl not-italic font-bold">[${o.nickname}]</span>` : ""}
+                </h2>
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                  ${o.teams.map(t => window.renderTeamChip(t)).join("")}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 shrink-0">
+              ${[
+                ["PUAN", o.points, "text-amber-300"],
+                ["YARIŞ", o.races, "text-white"],
+                ["GAL", o.wins, "text-amber-300"],
+                ["POD", o.podiums, "text-cyan-300"],
+                ["POLE", o.poles, "text-white"],
+                ["ORT", o.races ? "P" + o.avgFinish.toFixed(1) : "—", "text-slate-200"]
+              ].map(([k, v, c]) => `
+                <div class="px-3 py-2.5 rounded-xl bg-black/45 border border-white/10 text-center min-w-[68px]">
+                  <div class="text-[9px] font-racing uppercase tracking-widest text-slate-400">${k}</div>
+                  <div class="font-racing text-xl font-bold ${c} mt-0.5 tnum">${v}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <!-- Season Breakdown + Linked News -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 panel-obsidian rounded-2xl p-5 space-y-3">
+            <div class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-slate-400">SEZONLUK PERFORMANS</div>
+            ${prof.seasons.map(item => `
+              <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-black/35 border border-white/[0.06] text-xs">
+                <div class="flex items-center gap-3">
+                  ${window.renderTeamBadgeSvg(item.stats.currentTeam, 34)}
+                  <div>
+                    <div class="font-bold text-white">${item.season}</div>
+                    <div class="text-[11px] text-slate-400">${item.stats.currentTeam} • ${item.stats.races} Yarış</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-4 font-mono">
+                  <span class="px-2 py-0.5 rounded bg-white/5 text-slate-300">P${item.rank}</span>
+                  <span class="text-amber-300 font-bold hidden sm:inline">${item.stats.wins}G / ${item.stats.podiums}P</span>
+                  <span class="font-bold text-white text-sm">${item.stats.points} PTS</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="lg:col-span-5 panel-obsidian rounded-2xl p-5 space-y-3">
+            <div class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-slate-400">SON YARIŞLAR (${pilotRaces.length})</div>
+            <div class="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
+              ${pilotRaces.slice(0, 15).map(r => `
+                <div onclick="window.F1TRApp.openRaceModal('${r.id}')" class="cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/35 hover:bg-white/[0.06] border border-white/[0.05] text-xs transition">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-100 truncate">${r.raceName} ${r.pole ? '●' : ''} ${r.fl ? '⚡' : ''}</div>
+                    <div class="text-[10px] text-slate-500">${r.season} • ${r.team}</div>
+                  </div>
+                  <div class="flex items-center gap-2 font-mono shrink-0">
+                    ${r.grid ? `<span class="text-[10px] text-slate-500">G:${r.grid}</span>` : ""}
+                    <span class="px-2 py-0.5 rounded font-bold ${r.dnf ? 'bg-red-600/25 text-red-300' : r.pos <= 3 ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-white'}">${r.dnf ? 'DNF' : 'P' + r.pos}</span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderCurrentTab() {
     renderNav();
     window.F1TRNews.renderTicker(stateData);
     const main = document.getElementById("mainContent");
     if (!main) return;
     if (activeTab === "standings") renderStandings(main);
+    else if (activeTab === "weekly") renderWeekly(main);
+    else if (activeTab === "profile") renderProfile(main);
     else if (activeTab === "archive") renderArchive(main);
     else if (activeTab === "h2h") renderH2H(main);
     else if (activeTab === "minilig") renderMiniLigAndChamps(main);
@@ -840,7 +1109,7 @@ window.F1TRApp = (function() {
                   <tr class="hover:bg-white/[0.03] ${res.dnf ? 'opacity-50' : ''}">
                     <td class="py-2 px-3 text-center font-mono font-bold ${pos <= 3 ? 'text-amber-300' : 'text-slate-400'}">${res.dnf ? 'DNF' : 'P' + pos}</td>
                     <td class="py-2 px-3 font-bold text-white">${res.pilot} ${r.fastestLap === res.pilot ? '<span class="text-purple-400 ml-1" title="En Hızlı Tur">⚡</span>' : ''}</td>
-                    <td class="py-2 px-3"><span class="team-chip"><span class="team-chip-dot" style="background:${tm.color}"></span>${tm.shortName}</span></td>
+                    <td class="py-2 px-3">${window.renderTeamChip(team)}</td>
                     <td class="py-2 px-3 text-center font-mono text-slate-400">${grid ? 'P' + grid : '—'}</td>
                     <td class="py-2 px-3 text-center font-mono font-bold ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-slate-600'}">${grid ? (delta > 0 ? '+' + delta : delta < 0 ? delta : '0') : '—'}</td>
                     <td class="py-2 px-3 text-right font-mono font-bold text-white">${pts + flExtra > 0 ? '+' + (pts + flExtra) : '0'}</td>
@@ -1149,13 +1418,15 @@ window.F1TRApp = (function() {
     setStandingsMode(m) { standingsMode = m; renderCurrentTab(); },
     setDriverSearch(v) { driverSearch = v; renderCurrentTab(); },
     setArchiveSeason(s) { archiveSeason = s; renderCurrentTab(); },
+    setWeeklySeason(s) { weeklySeason = s; renderCurrentTab(); },
+    setProfilePilot(p) { profilePilot = p; renderCurrentTab(); },
     setH2H(p1, p2, s) {
       if (p1) h2hP1 = p1;
       if (p2) h2hP2 = p2;
       if (s) h2hSeason = s;
       renderCurrentTab();
     },
-    openPilotProfile,
+    openPilotProfile(pilot) { profilePilot = pilot; activeTab = 'profile'; this.closeModal(); renderCurrentTab(); window.scrollTo({top:0, behavior:'smooth'}); },
     openRaceModal,
     openAdmin,
     switchAdminTab(t) { adminSubTab = t; renderAdminModal(); },
