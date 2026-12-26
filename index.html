@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>F1TR Simülasyon Ligi — Resmi Puan Durumu, H2H, Haberler & Canlı Pit Duvarı</title>
 
@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,600;1,700&family=Fira+Code:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS CDN (temiz, çalışma anı kopyasız) -->
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -27,25 +27,25 @@
     };
   </script>
 
-  <!-- HD PNG Export Motoru (html-to-image) -->
+  <!-- HD PNG Export Motoru -->
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 
-  <!-- Özel Rafine Tema -->
-  <link rel="stylesheet" href="styles.css">
+  <!-- Özel Rafine Tema (Cache-Busted v2.2) -->
+  <link rel="stylesheet" href="styles.css?v=2.2">
 </head>
 
 <body class="f1tr-backdrop min-h-screen text-slate-100 selection:bg-red-600/40 selection:text-white">
   <!-- Üst Navigasyon -->
-  <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#07080C]/85 backdrop-blur-md">
-    <div class="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+  <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#07080C]/90 backdrop-blur-md">
+    <div class="max-w-[1320px] mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
       <!-- Marka -->
-      <button onclick="window.F1TRApp.setTab('standings')" class="flex items-center gap-3 text-left shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-red-700 flex items-center justify-center shadow-lg shadow-red-900/40">
-          <span class="font-racing font-black italic text-white text-sm tracking-tight">F1</span>
+      <button onclick="window.F1TRApp.setTab('standings')" class="flex items-center gap-2.5 text-left shrink-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-red-600 to-red-700 flex items-center justify-center shadow-lg shadow-red-900/40">
+          <span class="font-racing font-black italic text-white text-xs sm:text-sm tracking-tight">F1</span>
         </div>
         <div>
-          <div class="font-racing font-bold italic text-base sm:text-lg tracking-wider text-white leading-none">F1TR <span class="text-red-500">SİM LİGİ</span></div>
-          <div class="text-[9.5px] font-mono uppercase tracking-[0.2em] text-slate-400 mt-0.5">RESMİ VERİ & MEDYA MERKEZİ</div>
+          <div class="font-racing font-bold italic text-sm sm:text-lg tracking-wider text-white leading-none">F1TR <span class="text-red-500">SİM LİGİ</span></div>
+          <div class="text-[8.5px] sm:text-[9.5px] font-mono uppercase tracking-[0.18em] text-slate-400 mt-0.5">RESMİ VERİ & MEDYA MERKEZİ</div>
         </div>
       </button>
 
@@ -61,33 +61,28 @@
         <button data-tab-btn="live" onclick="window.F1TRApp.setTab('live')">🔴 Canlı</button>
       </nav>
 
-      <!-- Sezon Ekle / Yönetim Butonu -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Sağ: Yönetim Butonu -->
+      <div class="flex items-center gap-1.5 shrink-0">
         <button onclick="window.F1TRApp.openAdmin('season')"
-                class="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/15 text-xs font-racing font-bold uppercase tracking-wider text-white transition">
-          + Sezon / Yönetim
+                class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/15 text-[11px] sm:text-xs font-racing font-bold uppercase tracking-wider text-white transition">
+          🔒 Yönetim
         </button>
       </div>
     </div>
 
-    <!-- Mobil Kaydırılabilir Sekme Şeridi -->
-    <div class="lg:hidden border-t border-white/[0.06] px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-      <button data-tab-btn="standings" onclick="window.F1TRApp.setTab('standings')">Puan Durumu</button>
-      <button data-tab-btn="weekly" onclick="window.F1TRApp.setTab('weekly')">⏱️ Hafta Hafta</button>
-      <button data-tab-btn="profile" onclick="window.F1TRApp.setTab('profile')">👤 Profil</button>
-      <button data-tab-btn="h2h" onclick="window.F1TRApp.setTab('h2h')">H2H</button>
-      <button data-tab-btn="archive" onclick="window.F1TRApp.setTab('archive')">Yarışlar</button>
-      <button data-tab-btn="minilig" onclick="window.F1TRApp.setTab('minilig')">Mini Lig</button>
-      <button data-tab-btn="news" onclick="window.F1TRApp.setTab('news')">Haberler</button>
-      <button data-tab-btn="live" onclick="window.F1TRApp.setTab('live')">🔴 Canlı</button>
+    <!-- Mobilde İkincil Hızlı Geçiş Şeridi (H2H, Yarışlar, Mini Lig) -->
+    <div class="lg:hidden border-t border-white/[0.05] px-3 py-1.5 flex items-center justify-between gap-1.5 bg-black/25">
+      <button data-tab-btn="h2h" onclick="window.F1TRApp.setTab('h2h')" class="flex-1 text-center">⚔️ H2H</button>
+      <button data-tab-btn="archive" onclick="window.F1TRApp.setTab('archive')" class="flex-1 text-center">🏁 Yarışlar</button>
+      <button data-tab-btn="minilig" onclick="window.F1TRApp.setTab('minilig')" class="flex-1 text-center">🏆 Mini Lig</button>
     </div>
   </header>
 
   <!-- Son Dakika Şeridi (Breaking News Ticker) -->
   <div id="breakingTickerBar" class="hidden border-b border-red-500/25 bg-[#0D0A0D]">
-    <div class="max-w-[1320px] mx-auto flex items-center overflow-hidden h-9">
-      <div class="px-3 sm:px-4 h-full bg-red-600 flex items-center shrink-0">
-        <span class="font-racing text-[10px] font-bold uppercase tracking-[0.18em] text-white whitespace-nowrap">SON DAKİKA</span>
+    <div class="max-w-[1320px] mx-auto flex items-center overflow-hidden h-8 sm:h-9">
+      <div class="px-2.5 sm:px-4 h-full bg-red-600 flex items-center shrink-0">
+        <span class="font-racing text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-white whitespace-nowrap">SON DAKİKA</span>
       </div>
       <div class="flex-1 overflow-hidden">
         <div id="breakingTickerTrack" class="ticker-track"></div>
@@ -96,30 +91,54 @@
   </div>
 
   <!-- Ana İçerik -->
-  <main id="mainContent" class="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-16"></main>
+  <main id="mainContent" class="max-w-[1320px] mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-24 lg:pb-16"></main>
 
-  <!-- Alt Bilgi -->
-  <footer class="border-t border-white/[0.06] py-6 text-center text-[11px] text-slate-500 font-mono">
-    F1TR Simülasyon Ligi v2.0 • Modüler Mimari (index.html + data.js + engine.js + live.js + news.js) • @the_paddock_post
+  <!-- Alt Bilgi (Masaüstü) -->
+  <footer class="hidden lg:block border-t border-white/[0.06] py-6 text-center text-[11px] text-slate-500 font-mono">
+    F1TR Simülasyon Ligi v2.2 • Modüler Mimari & Firebase Canlı Senkron • @the_paddock_post
   </footer>
 
-  <!-- Genel Modal (Pilot Profili / Yarış Detayı / Haber Okuyucu / Yönetim Paneli) -->
-  <div id="genericModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+  <!-- Mobil Alt Sabit Menü (Başparmak Dostu) -->
+  <nav class="lg:hidden mobile-bottom-nav grid grid-cols-5">
+    <button data-mnav-btn="standings" onclick="window.F1TRApp.setTab('standings')" class="mobile-nav-btn">
+      <span class="mnav-icon">🏆</span>
+      <span>Puan</span>
+    </button>
+    <button data-mnav-btn="weekly" onclick="window.F1TRApp.setTab('weekly')" class="mobile-nav-btn">
+      <span class="mnav-icon">⏱️</span>
+      <span>Hafta</span>
+    </button>
+    <button data-mnav-btn="profile" onclick="window.F1TRApp.setTab('profile')" class="mobile-nav-btn">
+      <span class="mnav-icon">👤</span>
+      <span>Profil</span>
+    </button>
+    <button data-mnav-btn="news" onclick="window.F1TRApp.setTab('news')" class="mobile-nav-btn">
+      <span class="mnav-icon">📰</span>
+      <span>Haber</span>
+    </button>
+    <button data-mnav-btn="live" onclick="window.F1TRApp.setTab('live')" class="mobile-nav-btn">
+      <span class="mnav-icon">🔴</span>
+      <span>Canlı</span>
+    </button>
+  </nav>
+
+  <!-- Genel Modal (Yarış Detayı / Haber Okuyucu / Yönetim Paneli) -->
+  <div id="genericModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm"
        onclick="if(event.target===this) window.F1TRApp.closeModal()">
-    <div class="panel-obsidian rounded-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-white/15">
+    <div class="panel-obsidian rounded-t-3xl sm:rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border-t sm:border border-white/15">
       <div id="genericModalBody"></div>
     </div>
   </div>
 
   <!-- Bildirim Toast -->
-  <div id="f1trToast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-semibold text-white shadow-2xl transition-all duration-200 opacity-0 translate-y-3 pointer-events-none"></div>
+  <div id="f1trToast" class="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-semibold text-white shadow-2xl transition-all duration-200 opacity-0 translate-y-3 pointer-events-none text-center sm:text-left"></div>
 
-  <!-- Modüler Scriptler (file:// ve GitHub Pages'te sıfır hata ile çalışır) -->
-  <script src="data.js"></script>
-  <script src="teams.js"></script>
-  <script src="engine.js"></script>
-  <script src="news.js"></script>
-  <script src="live.js"></script>
-  <script src="app.js"></script>
+  <!-- Modüler Scriptler (Cache-Busted v2.2) -->
+  <script src="data.js?v=2.2"></script>
+  <script src="teams.js?v=2.2"></script>
+  <script src="engine.js?v=2.2"></script>
+  <script src="news.js?v=2.2"></script>
+  <script src="live.js?v=2.2"></script>
+  <script src="app.js?v=2.2"></script>
 </body>
 </html>

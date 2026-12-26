@@ -13,6 +13,7 @@ window.F1TRApp = (function() {
   let driverSearch = "";
   let archiveSeason = "Dördüncü Sezon";
   let weeklySeason = "Dördüncü Sezon";
+  let weeklyMode = "race"; // race | quali
   let profilePilot = "@semikonen";
   let h2hP1 = "@xyreus1";
   let h2hP2 = "@believeincl1";
@@ -148,9 +149,14 @@ window.F1TRApp = (function() {
     document.querySelectorAll("[data-tab-btn]").forEach(btn => {
       const t = btn.getAttribute("data-tab-btn");
       const active = t === activeTab;
-      btn.className = active
-        ? "px-3.5 py-2 rounded-xl bg-red-600 text-white font-racing text-xs font-bold uppercase tracking-wider shadow transition whitespace-nowrap"
-        : "px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/[0.06] font-racing text-xs font-bold uppercase tracking-wider transition whitespace-nowrap";
+      const isMobileSub = btn.classList.contains("flex-1");
+      btn.className = (isMobileSub ? "flex-1 text-center py-1.5 px-2 rounded-lg " : "px-3.5 py-2 rounded-xl ") + (active
+        ? "bg-red-600 text-white font-racing text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow transition whitespace-nowrap"
+        : "text-slate-300 hover:text-white hover:bg-white/[0.06] font-racing text-[11px] sm:text-xs font-bold uppercase tracking-wider transition whitespace-nowrap");
+    });
+    document.querySelectorAll("[data-mnav-btn]").forEach(btn => {
+      const t = btn.getAttribute("data-mnav-btn");
+      btn.classList.toggle("active", t === activeTab);
     });
   }
 
@@ -717,7 +723,6 @@ window.F1TRApp = (function() {
     const seasons = window.F1TREngine.getSeasonsList(stateData);
     if (!seasons.includes(weeklySeason) && seasons.length) weeklySeason = seasons[0];
 
-    // Chronological order (oldest race first -> R1, R2, ... Final)
     const races = (stateData.races || [])
       .filter(r => r.season === weeklySeason && r.scoring !== "none")
       .slice()
@@ -726,7 +731,7 @@ window.F1TRApp = (function() {
     const st = window.F1TREngine.computeStandings(stateData, weeklySeason);
 
     const headerCols = races.map((r, idx) => `
-      <th class="text-center px-2 py-3 cursor-pointer hover:text-white transition" onclick="window.F1TRApp.openRaceModal('${r.id}')" title="${r.raceName}">
+      <th class="text-center px-1.5 sm:px-2 py-2.5 cursor-pointer hover:text-white transition" onclick="window.F1TRApp.openRaceModal('${r.id}')" title="${r.raceName}">
         <div class="text-[9px] text-slate-500 font-mono">H${idx + 1}</div>
         <div class="text-[11px] font-racing font-bold text-slate-200">${shortGpCode(r.raceName)}</div>
       </th>
@@ -736,8 +741,25 @@ window.F1TRApp = (function() {
       const rank = idx + 1;
       const tm = window.getTeamMeta(d.currentTeam);
       const cells = races.map(r => {
+        if (weeklyMode === "quali") {
+          const qIdx = (r.qualifying || []).findIndex(x => x.pilot === d.pilot);
+          if (qIdx === -1) return `<td class="px-1 py-2 text-center font-mono text-[11px] text-slate-700">—</td>`;
+          const pos = qIdx + 1;
+          let cls = "bg-white/[0.03] text-slate-400";
+          if (pos === 1) cls = "bg-purple-500/25 text-purple-200 border border-purple-400/50 font-black";
+          else if (pos <= 3) cls = "bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 font-bold";
+          else if (pos <= 10) cls = "bg-white/[0.06] text-slate-200 font-semibold";
+          return `
+            <td class="px-1 py-2 text-center">
+              <div onclick="window.F1TRApp.openRaceModal('${r.id}')" class="cursor-pointer inline-flex items-center justify-center min-w-[36px] h-8 rounded-lg font-mono text-[11px] ${cls}">
+                Q${pos}
+              </div>
+            </td>
+          `;
+        }
+
         const rIdx = (r.results || []).findIndex(x => x.pilot === d.pilot);
-        if (rIdx === -1) return `<td class="px-1.5 py-2.5 text-center font-mono text-[11px] text-slate-700">—</td>`;
+        if (rIdx === -1) return `<td class="px-1 py-2 text-center font-mono text-[11px] text-slate-700">—</td>`;
         const entry = r.results[rIdx];
         const pos = rIdx + 1;
         const isPole = r.pole === d.pilot;
@@ -773,54 +795,55 @@ window.F1TRApp = (function() {
 
       return `
         <tr class="career-row" onclick="window.F1TRApp.openPilotProfile('${d.pilot}')">
-          <td class="py-2.5 pl-3 pr-1 text-center font-racing font-bold text-xs text-slate-400 w-9">${String(rank).padStart(2, "0")}</td>
-          <td class="py-2.5 px-2.5 whitespace-nowrap">
-            <div class="flex items-center gap-2">
+          <td class="sticky-col-rank py-2.5 pl-2.5 pr-1 text-center font-racing font-bold text-xs text-slate-400 w-[34px]">${String(rank).padStart(2, "0")}</td>
+          <td class="sticky-col-pilot py-2.5 px-2 whitespace-nowrap">
+            <div class="flex items-center gap-1.5">
               <span class="w-4 h-4 inline-flex items-center justify-center shrink-0" style="color:${tm.color};">${tm.logoSvg}</span>
-              <span class="font-bold text-xs text-white">${d.pilot}</span>
+              <span class="font-bold text-xs text-white max-w-[105px] sm:max-w-none truncate">${d.pilot}</span>
             </div>
           </td>
           ${cells}
-          <td class="py-2.5 pl-2 pr-4 text-right font-racing font-bold text-sm text-white tnum">${d.points}</td>
+          <td class="py-2.5 pl-2 pr-3 text-right font-racing font-bold text-sm text-white tnum">${d.points}</td>
         </tr>
       `;
     }).join("");
 
     container.innerHTML = `
       <div class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
             ${seasons.map(s => `
               <button onclick="window.F1TRApp.setWeeklySeason('${s}')"
-                      class="px-3 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${weeklySeason === s ? 'bg-white text-slate-950 shadow' : 'bg-white/5 text-slate-400 hover:text-white'}">
+                      class="px-3 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition whitespace-nowrap ${weeklySeason === s ? 'bg-white text-slate-950 shadow' : 'bg-white/5 text-slate-400 hover:text-white'}">
                 ${s}
               </button>
             `).join("")}
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-[10.5px] font-mono text-slate-400">
-            <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300">P1</span>
-            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">P4–P10 Puan</span>
-            <span class="px-2 py-0.5 rounded bg-red-600/20 text-red-400">DNF</span>
-            <span>● Pole • ⚡ EHT</span>
+          <div class="inline-flex p-1 rounded-xl bg-black/50 border border-white/10 self-start">
+            <button onclick="window.F1TRApp.setWeeklyMode('race')" class="px-3 py-1 rounded-lg text-[11px] font-racing font-bold uppercase ${weeklyMode === 'race' ? 'bg-red-600 text-white' : 'text-slate-400'}">Yarış</button>
+            <button onclick="window.F1TRApp.setWeeklyMode('quali')" class="px-3 py-1 rounded-lg text-[11px] font-racing font-bold uppercase ${weeklyMode === 'quali' ? 'bg-purple-600 text-white' : 'text-slate-400'}">Sıralama</button>
           </div>
         </div>
 
         <div class="career-table-wrap">
-          <div class="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between">
-            <div class="flex items-center gap-3">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
               <span class="w-1.5 h-6 rounded-full bg-red-600"></span>
-              <h2 class="font-racing text-base sm:text-lg font-bold italic uppercase tracking-wide text-white">${weeklySeason.toUpperCase()} — HAFTA HAFTA SONUÇ MATRİSİ</h2>
+              <div>
+                <h2 class="font-racing text-sm sm:text-lg font-bold italic uppercase tracking-wide text-white">${weeklySeason.toUpperCase()} — HAFTA HAFTA</h2>
+                <p class="text-[10px] text-slate-400 sm:hidden">Sağa kaydır — pilot isimleri solda sabit kalır</p>
+              </div>
             </div>
-            <span class="font-mono text-xs text-slate-400">${races.length} Hafta</span>
+            <span class="font-mono text-xs text-slate-400 shrink-0">${races.length} Hafta</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full border-collapse career-table">
               <thead>
                 <tr>
-                  <th class="text-center w-9">#</th>
-                  <th class="text-left">Pilot</th>
+                  <th class="sticky-col-rank text-center w-[34px]">#</th>
+                  <th class="sticky-col-pilot text-left">Pilot</th>
                   ${headerCols}
-                  <th class="text-right pr-4">Puan</th>
+                  <th class="text-right pr-3">Puan</th>
                 </tr>
               </thead>
               <tbody>
@@ -877,9 +900,12 @@ window.F1TRApp = (function() {
               <div class="text-xs text-slate-400">Tüm zamanlar istatistikleri, sezon geçmişi ve yarış performansı</div>
             </div>
           </div>
-          <select onchange="window.F1TRApp.setProfilePilot(this.value)" class="f1-input sm:!w-72 font-mono text-xs">
-            ${allDrivers.map((d, i) => `<option value="${d.pilot}" ${d.pilot === profilePilot ? 'selected' : ''}>#${i + 1} ${d.pilot} (${d.points} PTS)</option>`).join("")}
-          </select>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <select onchange="window.F1TRApp.setProfilePilot(this.value)" class="f1-input sm:!w-64 font-mono text-xs">
+              ${allDrivers.map((d, i) => `<option value="${d.pilot}" ${d.pilot === profilePilot ? 'selected' : ''}>#${i + 1} ${d.pilot} (${d.points} PTS)</option>`).join("")}
+            </select>
+            <button onclick="window.F1TRApp.compareWithPilot('${o.pilot}')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-racing font-bold uppercase tracking-wider text-white shrink-0">⚔️ H2H Kıyasla</button>
+          </div>
         </div>
 
         <!-- Hero Driver Card -->
@@ -1419,6 +1445,8 @@ window.F1TRApp = (function() {
     setDriverSearch(v) { driverSearch = v; renderCurrentTab(); },
     setArchiveSeason(s) { archiveSeason = s; renderCurrentTab(); },
     setWeeklySeason(s) { weeklySeason = s; renderCurrentTab(); },
+    setWeeklyMode(m) { weeklyMode = m; renderCurrentTab(); },
+    compareWithPilot(p) { h2hP1 = p; activeTab = 'h2h'; renderCurrentTab(); window.scrollTo({top:0,behavior:'smooth'}); },
     setProfilePilot(p) { profilePilot = p; renderCurrentTab(); },
     setH2H(p1, p2, s) {
       if (p1) h2hP1 = p1;

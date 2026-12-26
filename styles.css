@@ -300,3 +300,100 @@ html, body {
   padding: 20px !important;
   border-radius: 18px !important;
 }
+
+
+/* ==========================================================================
+   v2.2 MOBİL KONFOR & STICKY HAFTA HAFTA & BOTTOM NAV
+   ========================================================================== */
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  background: rgba(9, 11, 16, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.mobile-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #94A3B8;
+  transition: color 0.15s ease;
+}
+
+.mobile-nav-btn.active {
+  color: #FFFFFF;
+}
+
+.mobile-nav-btn.active .mnav-icon {
+  background: rgba(225, 6, 0, 0.22);
+  border-color: rgba(225, 6, 0, 0.55);
+  color: #FCA5A5;
+}
+
+.mnav-icon {
+  width: 34px;
+  height: 26px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+/* Sticky left column for Hafta Hafta on mobile */
+.sticky-col-rank {
+  position: sticky;
+  left: 0;
+  z-index: 12;
+  background: #0C0F16;
+}
+
+.sticky-col-pilot {
+  position: sticky;
+  left: 34px;
+  z-index: 12;
+  background: #0C0F16;
+  box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.75);
+}
+
+thead .sticky-col-rank,
+thead .sticky-col-pilot {
+  background: #10141E;
+  z-index: 15;
+}
+
+/* Comfortable touch targets & spacing on small screens */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: 76px;
+  }
+  .career-table th {
+    padding: 10px 8px;
+    font-size: 10px;
+  }
+  .pts-badge {
+    min-width: 44px;
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .wcc-car-card {
+    border-radius: 14px;
+  }
+  .wcc-car-img {
+    max-width: 220px !important;
+  }
+}
