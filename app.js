@@ -625,14 +625,25 @@ window.F1TRApp = (function() {
     const tAll = stateData.tournaments || {};
     const t = tAll[miniLigKey] || tAll.miniLig1 || {};
 
+    const fmtSide = (s) => {
+      if (!s) return "TBD";
+      if (typeof s === "string") return s;
+      return `${s.p1 || ""} & ${s.p2 || ""}`;
+    };
+    const resolveWinnerName = (m) => {
+      if (!m || !m.winner) return "TBD";
+      if (m.winner === 1 || m.winner === "1") return fmtSide(m.p1 || m.t1);
+      if (m.winner === 2 || m.winner === "2") return fmtSide(m.p2 || m.t2);
+      return String(m.winner);
+    };
     const matchBox = (m, label, extraCls = "") => {
       if (!m) return "";
-      const p1 = m.p1 || m.t1 || "TBD";
-      const p2 = m.p2 || m.t2 || "TBD";
-      const w = m.winner || "";
+      const p1 = fmtSide(m.p1 || m.t1);
+      const p2 = fmtSide(m.p2 || m.t2);
+      const w = m.winner;
       const pole = m.pole || "";
-      const w1 = w && w === p1;
-      const w2 = w && w === p2;
+      const w1 = w === 1 || w === "1" || (w && w === p1);
+      const w2 = w === 2 || w === "2" || (w && w === p2);
       return `
         <div class="rounded-xl bg-[#0B0E16] border border-white/10 overflow-hidden ${extraCls}">
           <div class="px-2.5 py-1 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between text-[9.5px] font-mono text-slate-400">
@@ -663,7 +674,7 @@ window.F1TRApp = (function() {
     ["r16", "qf", "sf"].forEach(k => { if (Array.isArray(t[k])) allMatches.push(...t[k]); });
     ["teamFinal", "final", "grandFinal", "third", "thirdMatch"].forEach(k => { if (t[k]) allMatches.push(t[k]); });
     const poleMatches = allMatches.filter(m => m && m.pole);
-    const champName = (t.final && t.final.winner) || (t.grandFinal && t.grandFinal.winner) || "TBD";
+    const champName = resolveWinnerName(t.final || t.grandFinal);
 
     let bodyHtml = "";
     if (miniLigSub === "poles") {
@@ -1392,9 +1403,43 @@ window.F1TRApp = (function() {
     else if (activeTab === "champions") renderChampions(main);
     else if (activeTab === "news") window.F1TRNews.renderView(main, stateData);
     else if (activeTab === "live") window.F1TRLive.renderView(main, stateData);
+    else if (activeTab === "admin") {
+      if (!adminUnlocked) {
+        openAdmin("season");
+        return;
+      }
+      if (window.F1TRAdmin) window.F1TRAdmin.renderView(main, stateData);
+    }
   }
 
+  let cdInterval = null;
+  function updateCountdownBanner() {
+    const bar = document.getElementById("countdownBanner");
+    const titleEl = document.getElementById("cdTitleText");
+    const timerEl = document.getElementById("cdTimerText");
+    if (!bar || !titleEl || !timerEl) return;
+    const cd = stateData.meta && stateData.meta.countdown;
+    if (!cd || !cd.enabled || !cd.target) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    titleEl.textContent = cd.title || "SONRAKİ YARIŞ";
+    const diff = new Date(cd.target).getTime() - Date.now();
+    if (isNaN(diff) || diff <= 0) {
+      timerEl.textContent = "YARIŞ BAŞLADI! 🏁";
+      return;
+    }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    timerEl.textContent = `${String(d).padStart(2,"0")}G : ${String(h).padStart(2,"0")}S : ${String(m).padStart(2,"0")}D : ${String(s).padStart(2,"0")}SN`;
+  }
+  if (!cdInterval) cdInterval = setInterval(updateCountdownBanner, 1000);
+
   function renderAll() {
+    updateCountdownBanner();
     renderCurrentTab();
   }
 
@@ -2100,7 +2145,9 @@ window.F1TRApp = (function() {
         adminUnlocked = true;
         sessionStorage.setItem("f1tr_admin_unlocked", "1");
         toast("Yönetici paneli açıldı!");
-        openAdmin(adminSubTab);
+        this.closeModal();
+        activeTab = "admin";
+        renderCurrentTab();
       } else {
         toast("Hatalı şifre!");
       }
@@ -2121,6 +2168,14 @@ window.F1TRApp = (function() {
       stateData.meta.adminPass = next.trim();
       saveData();
       toast("Yeni admin şifresi kaydedildi ve Firebase'e işlendi!");
+    },
+    getStateData() { return stateData; },
+    refreshView() { renderCurrentTab(); },
+    toast,
+    commitAdminChange(msg) {
+      saveData();
+      renderAll();
+      if (msg) toast(msg);
     },
     exportStandingsPng
   };
