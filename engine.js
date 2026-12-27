@@ -237,11 +237,29 @@ window.F1TREngine = (function() {
   function computeH2H(data, p1, p2, seasonFilter) {
     const isAllTime = !seasonFilter || seasonFilter === "ALL";
     const s = computeStandings(data, seasonFilter);
-    const d1 = s.drivers.find(d => d.pilot === p1) || { pilot: p1, races: 0, wins: 0, podiums: 0, poles: 0, fl: 0, points: 0, avgFinish: 0, dnfs: 0, titleCount: 0, teams: [] };
-    const d2 = s.drivers.find(d => d.pilot === p2) || { pilot: p2, races: 0, wins: 0, podiums: 0, poles: 0, fl: 0, points: 0, avgFinish: 0, dnfs: 0, titleCount: 0, teams: [] };
+    const emptyD = (p) => ({ pilot: p, races: 0, wins: 0, podiums: 0, poles: 0, fl: 0, points: 0, avgFinish: 0, bestFinish: 99, dnfs: 0, titleCount: 0, teams: [], currentTeam: "" });
+    const d1 = s.drivers.find(d => d.pilot === p1) || emptyD(p1);
+    const d2 = s.drivers.find(d => d.pilot === p2) || emptyD(p2);
 
-    let raceH2H1 = 0, raceH2H2 = 0, qualiH2H1 = 0, qualiH2H2 = 0, commonRaces = 0;
-    const recentBattles = [];
+    let raceW1 = 0, raceW2 = 0, raceCommon = 0;
+    let qualiW1 = 0, qualiW2 = 0, qualiCommon = 0;
+    const recentRaces = [];
+    const recentQualis = [];
+
+    const makeQ = () => ({ starts: 0, poles: 0, frontRow: 0, q3: 0, q2: 0, q1: 0, bestGrid: 99, sumGrid: 0, avgGrid: 0, polePct: 0, q3Pct: 0 });
+    const q1Stats = makeQ();
+    const q2Stats = makeQ();
+
+    const addQStat = (obj, pos) => {
+      obj.starts++;
+      obj.sumGrid += pos;
+      if (pos < obj.bestGrid) obj.bestGrid = pos;
+      if (pos === 1) obj.poles++;
+      if (pos <= 2) obj.frontRow++;
+      if (pos <= 10) obj.q3++;
+      else if (pos <= 15) obj.q2++;
+      else obj.q1++;
+    };
 
     (data.races || []).forEach(r => {
       if (!isMainSeason(r.season) || r.scoring === "none") return;
@@ -250,18 +268,47 @@ window.F1TREngine = (function() {
       const i1 = (r.results || []).findIndex(x => x.pilot === p1);
       const i2 = (r.results || []).findIndex(x => x.pilot === p2);
       if (i1 !== -1 && i2 !== -1) {
-        commonRaces++;
-        if (i1 < i2) raceH2H1++; else raceH2H2++;
-        recentBattles.push({ season: r.season, raceName: r.raceName, p1Pos: i1 + 1, p2Pos: i2 + 1 });
+        raceCommon++;
+        if (i1 < i2) raceW1++; else if (i2 < i1) raceW2++;
+        recentRaces.push({
+          id: r.id, season: r.season, raceName: r.raceName,
+          p1Pos: i1 + 1, p2Pos: i2 + 1,
+          p1Dnf: !!r.results[i1].dnf, p2Dnf: !!r.results[i2].dnf
+        });
       }
+
       const q1 = (r.qualifying || []).findIndex(x => x.pilot === p1);
       const q2 = (r.qualifying || []).findIndex(x => x.pilot === p2);
+      if (q1 !== -1) addQStat(q1Stats, q1 + 1);
+      if (q2 !== -1) addQStat(q2Stats, q2 + 1);
+
       if (q1 !== -1 && q2 !== -1) {
-        if (q1 < q2) qualiH2H1++; else qualiH2H2++;
+        qualiCommon++;
+        if (q1 < q2) qualiW1++; else if (q2 < q1) qualiW2++;
+        recentQualis.push({
+          id: r.id, season: r.season, raceName: r.raceName,
+          p1Pos: q1 + 1, p2Pos: q2 + 1
+        });
       }
     });
 
-    return { d1, d2, raceH2H1, raceH2H2, qualiH2H1, qualiH2H2, commonRaces, recentBattles: recentBattles.slice(0, 8) };
+    [q1Stats, q2Stats].forEach(q => {
+      if (q.starts > 0) {
+        q.avgGrid = q.sumGrid / q.starts;
+        q.polePct = (q.poles / q.starts) * 100;
+        q.q3Pct = (q.q3 / q.starts) * 100;
+      }
+    });
+
+    return {
+      d1, d2,
+      raceW1, raceW2, raceCommon, raceH2H1: raceW1, raceH2H2: raceW2, commonRaces: raceCommon,
+      qualiW1, qualiW2, qualiCommon, qualiH2H1: qualiW1, qualiH2H2: qualiW2,
+      q1Stats, q2Stats,
+      recentRaces: recentRaces.slice(0, 8),
+      recentQualis: recentQualis.slice(0, 8),
+      recentBattles: recentRaces.slice(0, 8)
+    };
   }
 
   function getPilotProfile(data, pilot) {

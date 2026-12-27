@@ -190,15 +190,23 @@ html, body {
 .champ-pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(245, 196, 81, 0.22) 0%, rgba(217, 119, 6, 0.14) 100%);
-  border: 1px solid rgba(245, 196, 81, 0.42);
-  color: #FDE047;
-  font-size: 10px;
+  background: linear-gradient(135deg, rgba(254, 240, 138, 0.24) 0%, rgba(245, 158, 11, 0.16) 55%, rgba(180, 83, 9, 0.22) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.58);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  color: #FEF08A;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.champ-pill svg {
+  filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.65));
 }
 
 /* Points Pill */

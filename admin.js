@@ -454,11 +454,43 @@ window.F1TRAdmin = (function() {
         </section>
 
         <!-- 7. ŞAMPİYON TAÇLANDIR & FIREBASE / SİSTEM -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div class="panel-obsidian rounded-2xl p-5 space-y-3">
-            <div class="font-racing italic font-black text-lg uppercase text-amber-300">🏆 ŞAMPİYON TAÇLANDIR</div>
-            <p class="text-xs text-slate-400">Şampiyonlar Müzesi'ne yeni sezon şampiyonu ekle veya mevcut kartları düzenle.</p>
-            <button onclick="window.F1TRApp.addChampionCard()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-racing text-xs font-bold uppercase tracking-wider">+ Yeni Şampiyon Ekle</button>
+        <section id="adm-champions" class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div class="panel-obsidian rounded-2xl p-5 space-y-3.5 border-amber-400/25">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-racing italic font-black text-lg uppercase text-amber-300">🏆 ŞAMPİYON TAÇLANDIR</div>
+              <button onclick="window.F1TRAdmin.pullSeasonLeaders()" class="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 font-racing text-xs font-bold transition">Liderleri Çek</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="admChampSeason" class="f1-input text-xs">
+                ${Array.from(new Set([...seasons, "Mini Lig 1", "Mini Lig 2"])).map(s => `<option value="${s}">${s}</option>`).join("")}
+              </select>
+              <input id="admChampDriver" type="text" placeholder="WDC Pilot..." class="f1-input font-mono text-xs">
+              <input id="admChampTeam" type="text" list="f1trTeamsDatalist" placeholder="WCC Takım..." class="f1-input text-xs">
+              <datalist id="f1trTeamsDatalist">
+                ${window.F1TR_TEAM_LIST.map(t => `<option value="${t}"></option>`).join("")}
+              </datalist>
+            </div>
+            <input id="admChampNote" type="text" placeholder="Kısa şampiyonluk notu..." class="f1-input text-xs">
+            <button onclick="window.F1TRAdmin.saveChampion()" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-racing text-sm font-black uppercase tracking-wider shadow">Şampiyonu Kaydet</button>
+
+            <div class="space-y-2 max-h-60 overflow-y-auto pr-1 pt-1">
+              ${(data.champions || []).map((c, idx) => `
+                <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/[0.08] hover:border-amber-400/35 transition">
+                  <div class="min-w-0">
+                    <div class="font-racing text-[10px] font-bold uppercase tracking-wider text-amber-300">${c.season}</div>
+                    <div class="flex flex-wrap items-center gap-2.5 mt-0.5 font-mono text-xs">
+                      <span class="text-white font-bold">👑 ${c.driver}</span>
+                      ${c.team ? `<span class="text-cyan-300 font-bold">🏆 ${c.team}</span>` : ""}
+                    </div>
+                    ${c.note ? `<div class="text-[10.5px] italic text-slate-400 truncate mt-0.5">"${c.note}"</div>` : ""}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="window.F1TRAdmin.loadChampionToForm(${idx})" title="Düzenle" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-200">✏️</button>
+                    <button onclick="window.F1TRAdmin.deleteChampion(${idx})" title="Sil" class="px-2 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/40 text-xs font-bold text-red-400">×</button>
+                  </div>
+                </div>
+              `).join("") || `<div class="text-center py-3 text-xs text-slate-500">Henüz kayıtlı şampiyon yok.</div>`}
+            </div>
           </div>
           <div class="panel-obsidian rounded-2xl p-5 space-y-3 border-emerald-400/25">
             <div class="font-racing italic font-black text-lg uppercase text-emerald-300">⚙️ FIREBASE & GÜVENLİK</div>
@@ -680,6 +712,58 @@ window.F1TRAdmin = (function() {
       const side = sideNum === 1 ? (m.p1 || (m.t1 && m.t1.p1)) : (m.p2 || (m.t2 && m.t2.p1));
       m.pole = (m.pole === side) ? "" : side;
       window.F1TRApp.commitAdminChange("Turnuva Pole kaydı güncellendi!");
+    },
+    pullSeasonLeaders() {
+      const data = window.F1TRApp.getStateData();
+      const s = document.getElementById("admChampSeason")?.value;
+      if (!s) return;
+      const st = window.F1TREngine.computeStandings(data, s);
+      const topD = st.drivers && st.drivers[0] ? st.drivers[0].pilot : "";
+      const topT = st.teams && st.teams[0] ? st.teams[0].team : "";
+      if (document.getElementById("admChampDriver")) document.getElementById("admChampDriver").value = topD;
+      if (document.getElementById("admChampTeam")) document.getElementById("admChampTeam").value = topT;
+      window.F1TRApp.toast(topD ? `${s} liderleri çekildi: ${topD} / ${topT}` : `${s} için puan verisi bulunamadı.`);
+    },
+    saveChampion() {
+      const data = window.F1TRApp.getStateData();
+      const season = (document.getElementById("admChampSeason")?.value || "").trim();
+      const driver = (document.getElementById("admChampDriver")?.value || "").trim();
+      const team = (document.getElementById("admChampTeam")?.value || "").trim();
+      const note = (document.getElementById("admChampNote")?.value || "").trim();
+      if (!season || !driver) { window.F1TRApp.toast("Sezon ve WDC Pilot adı zorunlu!"); return; }
+      if (!Array.isArray(data.champions)) data.champions = [];
+      const existingIdx = data.champions.findIndex(c => c.season === season);
+      if (existingIdx !== -1) {
+        data.champions[existingIdx] = { season, driver, team, note };
+      } else {
+        data.champions.push({ season, driver, team, note });
+      }
+      window.F1TRApp.commitAdminChange(`${season} şampiyonu kaydedildi ve Firebase'e işlendi!`);
+    },
+    loadChampionToForm(idx) {
+      const data = window.F1TRApp.getStateData();
+      const c = (data.champions || [])[idx];
+      if (!c) return;
+      const sEl = document.getElementById("admChampSeason");
+      if (sEl) {
+        if (!Array.from(sEl.options).some(o => o.value === c.season)) {
+          const opt = document.createElement("option");
+          opt.value = c.season; opt.textContent = c.season;
+          sEl.appendChild(opt);
+        }
+        sEl.value = c.season;
+      }
+      if (document.getElementById("admChampDriver")) document.getElementById("admChampDriver").value = c.driver || "";
+      if (document.getElementById("admChampTeam")) document.getElementById("admChampTeam").value = c.team || "";
+      if (document.getElementById("admChampNote")) document.getElementById("admChampNote").value = c.note || "";
+      window.F1TRApp.toast(`${c.season} düzenleme için forma yüklendi.`);
+    },
+    deleteChampion(idx) {
+      const data = window.F1TRApp.getStateData();
+      const c = (data.champions || [])[idx];
+      if (!c || !confirm(`${c.season} şampiyon kaydını silmek istiyor musun?`)) return;
+      data.champions.splice(idx, 1);
+      window.F1TRApp.commitAdminChange(`${c.season} şampiyon kaydı silindi.`);
     }
   };
 })();

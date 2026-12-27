@@ -199,7 +199,7 @@ window.F1TRApp = (function() {
         const tm = window.getTeamMeta(primaryTeam);
         const rankCls = realRank === 1 ? "rank-1" : realRank === 2 ? "rank-2" : realRank === 3 ? "rank-3" : "";
         const rankTextCls = realRank === 1 ? "text-amber-300" : realRank === 2 ? "text-slate-200" : realRank === 3 ? "text-orange-300" : "text-slate-500";
-        const stars = d.titleCount > 0 ? `<span class="champ-pill" title="${d.titles.map(t => t.season).join(', ')}">🏆 ${"★".repeat(d.titleCount)}</span>` : "";
+        const stars = d.titleCount > 0 ? window.renderChampBadge(d.titleCount > 1 ? `${d.titleCount}×` : "★", d.titles.map(t => t.season).join(", ")) : "";
 
         const teamChips = d.teams.map(tName => window.renderTeamChip(tName)).join("");
 
@@ -298,7 +298,7 @@ window.F1TRApp = (function() {
         const fallbackUri = window.getFallbackCarDataUri(t.team);
         const carSrc = tm.carUrl || fallbackUri;
         const wccBadge = (isAllTime && t.wccTitles > 0)
-          ? `<span class="champ-pill">🏆 ${t.wccTitles}×</span>`
+          ? window.renderChampBadge(`${t.wccTitles}×`, "Takımlar Şampiyonluğu")
           : "";
         const rankBoxCls = rank === 1
           ? "bg-amber-400/20 border-amber-400/50 text-amber-300"
@@ -501,22 +501,37 @@ window.F1TRApp = (function() {
     if (!pilotNames.includes(h2hP2) && pilotNames[1]) h2hP2 = pilotNames[1];
 
     const h = window.F1TREngine.computeH2H(stateData, h2hP1, h2hP2, h2hSeason);
-    const stScope = window.F1TREngine.computeStandings(stateData, h2hSeason);
-    const s1 = stScope.drivers.find(d => d.pilot === h2hP1) || { points: 0, races: 0, wins: 0, podiums: 0, poles: 0, fl: 0, bestFinish: 99, avgFinish: 0, dnfs: 0, currentTeam: "" };
-    const s2 = stScope.drivers.find(d => d.pilot === h2hP2) || { points: 0, races: 0, wins: 0, podiums: 0, poles: 0, fl: 0, bestFinish: 99, avgFinish: 0, dnfs: 0, currentTeam: "" };
+    const s1 = h.d1;
+    const s2 = h.d2;
+    const q1 = h.q1Stats;
+    const q2 = h.q2Stats;
 
     const tm1 = window.getTeamMeta(s1.currentTeam);
     const tm2 = window.getTeamMeta(s2.currentTeam);
 
-    const score1 = h2hMode === "race" ? h.raceW1 : h.qualiW1;
-    const score2 = h2hMode === "race" ? h.raceW2 : h.qualiW2;
-    const commonCnt = h2hMode === "race" ? h.raceCommon : h.qualiCommon;
+    const isQuali = h2hMode === "quali";
+    const score1 = isQuali ? (h.qualiW1 || 0) : (h.raceW1 || 0);
+    const score2 = isQuali ? (h.qualiW2 || 0) : (h.raceW2 || 0);
+    const commonCnt = isQuali ? (h.qualiCommon || 0) : (h.raceCommon || 0);
     const ties = Math.max(0, commonCnt - score1 - score2);
+    const pct1 = commonCnt > 0 ? Math.round((score1 / commonCnt) * 100) : 50;
+    const pct2 = commonCnt > 0 ? 100 - pct1 : 50;
 
-    const podPct1 = s1.races ? ((s1.podiums / s1.races) * 100).toFixed(2) : "0.00";
-    const podPct2 = s2.races ? ((s2.podiums / s2.races) * 100).toFixed(2) : "0.00";
+    const podPct1 = s1.races ? ((s1.podiums / s1.races) * 100).toFixed(1) : "0.0";
+    const podPct2 = s2.races ? ((s2.podiums / s2.races) * 100).toFixed(1) : "0.0";
 
-    const rows = [
+    const rows = isQuali ? [
+      ["Sıralama Seansı", q1.starts, q2.starts, true],
+      ["Pole Pozisyonu (P1)", q1.poles, q2.poles, true],
+      ["İlk Çizgi (P1–P2)", q1.frontRow, q2.frontRow, true],
+      ["Q3 (İlk 10)", q1.q3, q2.q3, true],
+      ["Q2 (P11–P15)", q1.q2, q2.q2, true],
+      ["Q1 (P16–P20)", q1.q1, q2.q1, false],
+      ["En İyi Grid", q1.bestGrid < 99 ? `P${q1.bestGrid}` : "—", q2.bestGrid < 99 ? `P${q2.bestGrid}` : "—", false, q1.bestGrid, q2.bestGrid],
+      ["Ort. Grid", q1.starts ? `P${q1.avgGrid.toFixed(1)}` : "—", q2.starts ? `P${q2.avgGrid.toFixed(1)}` : "—", false, q1.starts ? q1.avgGrid : 99, q2.starts ? q2.avgGrid : 99],
+      ["Pole Oranı", `%${q1.polePct.toFixed(1)}`, `%${q2.polePct.toFixed(1)}`, true, q1.polePct, q2.polePct],
+      ["Q3 Oranı", `%${q1.q3Pct.toFixed(1)}`, `%${q2.q3Pct.toFixed(1)}`, true, q1.q3Pct, q2.q3Pct]
+    ] : [
       ["Puan", s1.points, s2.points, true],
       ["Yarış", s1.races, s2.races, true],
       ["Galibiyet", s1.wins, s2.wins, true],
@@ -524,19 +539,20 @@ window.F1TRApp = (function() {
       ["Pole", s1.poles, s2.poles, true],
       ["En hızlı tur", s1.fl, s2.fl, true],
       ["En iyi sonuç", s1.bestFinish < 99 ? `P${s1.bestFinish}` : "—", s2.bestFinish < 99 ? `P${s2.bestFinish}` : "—", false, s1.bestFinish, s2.bestFinish],
-      ["Ort. sıra", s1.races ? s1.avgFinish.toFixed(1) : "—", s2.races ? s2.avgFinish.toFixed(1) : "—", false, s1.races ? s1.avgFinish : 99, s2.races ? s2.avgFinish : 99],
+      ["Ort. sıra", s1.races ? `P${s1.avgFinish.toFixed(1)}` : "—", s2.races ? `P${s2.avgFinish.toFixed(1)}` : "—", false, s1.races ? s1.avgFinish : 99, s2.races ? s2.avgFinish : 99],
       ["DNF", s1.dnfs || 0, s2.dnfs || 0, false, s1.dnfs || 0, s2.dnfs || 0],
       ["Podyum oranı", `%${podPct1}`, `%${podPct2}`, true, parseFloat(podPct1), parseFloat(podPct2)]
     ];
 
+    const winColor = isQuali ? "text-purple-300 font-black" : "text-amber-300 font-black";
     const rowsHtml = rows.map(([label, v1, v2, higherBetter, n1, n2]) => {
       const a = n1 !== undefined ? n1 : Number(v1);
       const b = n2 !== undefined ? n2 : Number(v2);
       let c1 = "text-slate-200", c2 = "text-slate-200";
       if (!isNaN(a) && !isNaN(b) && a !== b) {
         const p1Wins = higherBetter ? a > b : a < b;
-        c1 = p1Wins ? "text-amber-300 font-black" : "text-slate-400";
-        c2 = !p1Wins ? "text-amber-300 font-black" : "text-slate-400";
+        c1 = p1Wins ? winColor : "text-slate-400";
+        c2 = !p1Wins ? winColor : "text-slate-400";
       }
       return `
         <div class="grid grid-cols-3 items-center py-3 sm:py-3.5 border-b border-white/[0.06] last:border-b-0">
@@ -546,6 +562,34 @@ window.F1TRApp = (function() {
         </div>
       `;
     }).join("");
+
+    const recentList = isQuali ? (h.recentQualis || []) : (h.recentRaces || []);
+    const recentHtml = recentList.length ? `
+      <div class="pt-4 border-t border-white/[0.08] space-y-2.5">
+        <div class="font-racing text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          ${isQuali ? `SON ORTAK SIRALAMALAR (${commonCnt} SEANS)` : `SON ORTAK YARIŞLAR (${commonCnt} YARIŞ)`}
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${recentList.map(b => {
+            const p1W = b.p1Pos < b.p2Pos;
+            const pref = isQuali ? "Q" : "P";
+            const t1 = (!isQuali && b.p1Dnf) ? "DNF" : `${pref}${b.p1Pos}`;
+            const t2 = (!isQuali && b.p2Dnf) ? "DNF" : `${pref}${b.p2Pos}`;
+            return `
+              <div onclick="window.F1TRApp.openRaceModal('${b.id}')" class="cursor-pointer p-2.5 rounded-xl bg-black/40 hover:bg-white/[0.06] border border-white/[0.06] transition">
+                <div class="text-[9px] font-mono text-slate-500 uppercase truncate">${b.season}</div>
+                <div class="font-racing font-bold text-xs text-white truncate mt-0.5">${b.raceName}</div>
+                <div class="flex items-center justify-between font-mono text-xs mt-1.5">
+                  <span class="${p1W ? (isQuali ? 'text-purple-300 font-black' : 'text-amber-300 font-black') : 'text-slate-400'}">${t1}</span>
+                  <span class="text-slate-600 text-[10px]">vs</span>
+                  <span class="${!p1W ? (isQuali ? 'text-purple-300 font-black' : 'text-amber-300 font-black') : 'text-slate-400'}">${t2}</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    ` : "";
 
     container.innerHTML = `
       <div class="space-y-5 max-w-4xl mx-auto">
@@ -573,49 +617,61 @@ window.F1TRApp = (function() {
         </div>
 
         <!-- Main Clean H2H Card -->
-        <div class="panel-obsidian rounded-2xl p-5 sm:p-7 space-y-6">
+        <div class="panel-obsidian rounded-2xl p-5 sm:p-7 space-y-6 ${isQuali ? 'border-purple-400/25' : ''}">
           <!-- Mode Toggle -->
           <div class="flex items-center justify-center">
             <div class="inline-flex p-1 rounded-xl bg-black/50 border border-white/10">
-              <button onclick="window.F1TRApp.setH2HMode('race')" class="px-4 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${h2hMode === 'race' ? 'bg-red-600 text-white' : 'text-slate-400 hover:text-white'}">🏁 Yarış H2H</button>
-              <button onclick="window.F1TRApp.setH2HMode('quali')" class="px-4 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${h2hMode === 'quali' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">⏱️ Sıralama H2H</button>
+              <button onclick="window.F1TRApp.setH2HMode('race')" class="px-4 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${!isQuali ? 'bg-red-600 text-white shadow' : 'text-slate-400 hover:text-white'}">🏁 Yarış H2H</button>
+              <button onclick="window.F1TRApp.setH2HMode('quali')" class="px-4 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${isQuali ? 'bg-purple-600 text-white shadow' : 'text-slate-400 hover:text-white'}">⏱️ Sıralama H2H</button>
             </div>
           </div>
 
           <!-- Scoreboard Header -->
-          <div class="grid grid-cols-3 items-center gap-2 sm:gap-4">
-            <button onclick="window.F1TRApp.openPilotProfile('${h2hP1}')"
-                    class="px-3 sm:px-5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border-b-2 text-center transition"
-                    style="border-color:${tm1.color};">
-              <div class="flex items-center justify-center gap-1.5">
-                ${window.renderTeamLogoImg(s1.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
-                <span class="font-racing italic font-black text-sm sm:text-lg text-white truncate">${h2hP1}</span>
-              </div>
-            </button>
+          <div class="space-y-3">
+            <div class="grid grid-cols-3 items-center gap-2 sm:gap-4">
+              <button onclick="window.F1TRApp.openPilotProfile('${h2hP1}')"
+                      class="px-3 sm:px-5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border-b-2 text-center transition"
+                      style="border-color:${tm1.color};">
+                <div class="flex items-center justify-center gap-1.5">
+                  ${window.renderTeamLogoImg(s1.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
+                  <span class="font-racing italic font-black text-sm sm:text-lg text-white truncate">${h2hP1}</span>
+                </div>
+              </button>
 
-            <div class="text-center">
-              <div class="font-racing italic font-black text-3xl sm:text-5xl text-amber-300 tracking-wider leading-none tnum">
-                ${score1} <span class="text-amber-300/60">:</span> ${score2}
+              <div class="text-center">
+                <div class="font-racing italic font-black text-3xl sm:text-5xl ${isQuali ? 'text-purple-300' : 'text-amber-300'} tracking-wider leading-none tnum">
+                  ${score1} <span class="opacity-50">:</span> ${score2}
+                </div>
+                <div class="font-mono text-[10px] sm:text-xs text-slate-400 mt-1.5">
+                  ${commonCnt} ortak ${isQuali ? 'sıralama' : 'yarış'} · ${ties} beraberlik
+                </div>
               </div>
-              <div class="font-mono text-[10px] sm:text-xs text-slate-400 mt-1.5">
-                ${commonCnt} ortak seans · ${ties} beraberlik
-              </div>
+
+              <button onclick="window.F1TRApp.openPilotProfile('${h2hP2}')"
+                      class="px-3 sm:px-5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border-b-2 text-center transition"
+                      style="border-color:${tm2.color};">
+                <div class="flex items-center justify-center gap-1.5">
+                  ${window.renderTeamLogoImg(s2.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
+                  <span class="font-racing italic font-black text-sm sm:text-lg text-white truncate">${h2hP2}</span>
+                </div>
+              </button>
             </div>
 
-            <button onclick="window.F1TRApp.openPilotProfile('${h2hP2}')"
-                    class="px-3 sm:px-5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border-b-2 text-center transition"
-                    style="border-color:${tm2.color};">
-              <div class="flex items-center justify-center gap-1.5">
-                ${window.renderTeamLogoImg(s2.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
-                <span class="font-racing italic font-black text-sm sm:text-lg text-white truncate">${h2hP2}</span>
+            <!-- Dominance Split Bar -->
+            ${commonCnt > 0 ? `
+              <div class="h-1.5 w-full rounded-full overflow-hidden flex bg-white/10">
+                <div style="width:${pct1}%;background:${tm1.color};" class="h-full transition-all"></div>
+                <div style="width:${pct2}%;background:${tm2.color};" class="h-full transition-all"></div>
               </div>
-            </button>
+            ` : ""}
           </div>
 
           <!-- Symmetric Metric Rows -->
           <div class="pt-2 border-t border-white/[0.08]">
             ${rowsHtml}
           </div>
+
+          ${recentHtml}
         </div>
       </div>
     `;
@@ -806,7 +862,7 @@ window.F1TRApp = (function() {
               <div class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-purple-300">${t.subtitle || "F1TR SİMÜLASYON LİGİ • ELEME TURNUVASI"}</div>
               <h2 class="font-racing italic font-black text-xl sm:text-3xl uppercase text-white mt-0.5">${t.title || (miniLigKey === 'miniLig1' ? 'MİNİ LİG 1 — YUKARIDAN AŞAĞIYA TURNUVA AĞACI' : 'MİNİ LİG 2 — TURNUVA AĞACI')}</h2>
             </div>
-            <span class="champ-pill !text-xs !px-3 !py-1.5">🏆 ŞAMPİYON: ${champName}</span>
+            ${window.renderChampBadge(`ŞAMPİYON: ${champName}`, "", "!text-xs !px-3 !py-1.5")}
           </div>
           ${bodyHtml}
         </div>
@@ -904,7 +960,7 @@ window.F1TRApp = (function() {
                     <div class="font-racing italic font-bold text-base text-white"><span class="text-slate-500 font-mono text-xs mr-2">${String(i + 1).padStart(2, "0")}</span>${driver}</div>
                     <div class="font-mono text-[10.5px] text-slate-400 mt-0.5">${sList.join(" • ")}</div>
                   </div>
-                  <span class="champ-pill">🏆 ${sList.length}x</span>
+                  ${window.renderChampBadge(`${sList.length}×`)}
                 </div>
               `).join("")}
             </div>
@@ -924,7 +980,7 @@ window.F1TRApp = (function() {
                         <div class="font-mono text-[10.5px] text-slate-400 mt-0.5">${sList.join(" • ")}</div>
                       </div>
                     </div>
-                    <span class="champ-pill">🏆 ${sList.length}x</span>
+                    ${window.renderChampBadge(`${sList.length}×`)}
                   </div>
                 `;
               }).join("")}
@@ -1249,7 +1305,7 @@ window.F1TRApp = (function() {
                   style="${active ? `border-color:${stm.color};box-shadow:0 0 18px ${stm.color}28;` : ''}">
             <div class="flex items-center justify-between gap-2 mb-1">
               <span class="font-racing text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">${item.season}</span>
-              ${isChamp ? `<span class="champ-pill !text-[9px] !px-1.5">🏆 ŞAMP</span>` : `<span class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[9.5px] text-slate-300">P${item.rank}</span>`}
+              ${isChamp ? window.renderChampBadge("ŞAMP", "", "!text-[9px] !px-2 !py-0.5") : `<span class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[9.5px] text-slate-300">P${item.rank}</span>`}
             </div>
             <div class="flex items-center gap-1.5 mt-1">
               ${window.renderTeamLogoImg(item.stats.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
@@ -1317,7 +1373,7 @@ window.F1TRApp = (function() {
                   <div class="flex flex-wrap items-center gap-2 mt-1">
                     <h2 class="font-racing italic font-black text-2xl sm:text-3xl text-white leading-none">${overall.pilot}</h2>
                     ${overall.nickname ? `<span class="font-mono text-xs font-bold text-slate-400">[${overall.nickname}]</span>` : ""}
-                    ${overall.titleCount ? `<span class="champ-pill">🏆 ${"★".repeat(overall.titleCount)}</span>` : ""}
+                    ${overall.titleCount ? window.renderChampBadge(overall.titleCount > 1 ? `${overall.titleCount}× ŞAMPİYON` : "ŞAMPİYON") : ""}
                   </div>
                   <div class="font-mono text-[11px] text-slate-300 mt-1.5">
                     ${rStarts} Yarış • ${qStarts} Sıralama • <span style="color:${tm.colorLight};" class="font-bold">${viewTeam}</span>

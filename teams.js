@@ -226,3 +226,23 @@ window.getFallbackCarDataUri = function(teamName) {
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 };
+
+
+// Bespoke Metallic Gold Laurel + Crown Championship Crest
+window.renderChampBadge = function(text, title = "", extraCls = "") {
+  const crownLaurelSvg = `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="f1trGoldGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FEF08A"/>
+        <stop offset="50%" stop-color="#F59E0B"/>
+        <stop offset="100%" stop-color="#D97706"/>
+      </linearGradient>
+    </defs>
+    <path d="M5.2 19.2C3 16.8 2.2 13.4 3.2 9.8C3.5 8.8 4.2 8 4.8 7.5C4.5 9.6 4.9 11.7 6 13.5C6.8 14.8 8 15.8 9.4 16.4L8.2 18.2C7.1 18.8 6 19.2 5.2 19.2Z" fill="url(#f1trGoldGrad)" opacity="0.9"/>
+    <path d="M18.8 19.2C21 16.8 21.8 13.4 20.8 9.8C20.5 8.8 19.8 8 19.2 7.5C19.5 9.6 19.1 11.7 18 13.5C17.2 14.8 16 15.8 14.6 16.4L15.8 18.2C16.9 18.8 18 19.2 18.8 19.2Z" fill="url(#f1trGoldGrad)" opacity="0.9"/>
+    <path d="M7.2 14.2L6.2 7.8L9.6 10.2L12 5.5L14.4 10.2L17.8 7.8L16.8 14.2H7.2Z" fill="url(#f1trGoldGrad)" stroke="#FEF9C3" stroke-width="0.7" stroke-linejoin="round"/>
+    <rect x="7.5" y="15.2" width="9" height="1.8" rx="0.9" fill="#FDE047"/>
+  </svg>`;
+  const safeTitle = (title || "").replace(/"/g, "&quot;");
+  return `<span class="champ-pill ${extraCls}" ${safeTitle ? `title="${safeTitle}"` : ""}>${crownLaurelSvg}<span>${text}</span></span>`;
+};
