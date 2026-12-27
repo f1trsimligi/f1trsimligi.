@@ -453,3 +453,24 @@ thead .sticky-col-pilot {
   color: #6EE7B7;
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.20);
 }
+
+
+/* Sleek visible horizontal scrollbar for Hafta Hafta GP strip */
+.gp-strip-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 211, 238, 0.45) rgba(255, 255, 255, 0.05);
+}
+.gp-strip-scroll::-webkit-scrollbar {
+  height: 7px;
+}
+.gp-strip-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+.gp-strip-scroll::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.42);
+  border-radius: 999px;
+}
+.gp-strip-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.72);
+}

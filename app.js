@@ -1085,7 +1085,7 @@ window.F1TRApp = (function() {
   }
 
   function getGpCountryInfo(name) {
-    const low = (name || "").toLowerCase();
+    const low = (name || "").toLocaleLowerCase("tr-TR").replace(/i\u0307/g, "i");
     const map = [
       ["bahreyn", "bh", "Bahreyn"], ["suudi", "sa", "Suudi Arabistan"], ["avustralya", "au", "Avustralya"],
       ["japonya", "jp", "Japonya"], ["çin", "cn", "Çin"], ["miami", "us", "ABD"], ["abd", "us", "ABD"],
@@ -1330,8 +1330,14 @@ window.F1TRApp = (function() {
             <span class="text-slate-400 hidden sm:inline">İstediğin GP kartına tıkla → o yarış sonundaki tabloyu gör</span>
           </div>
 
-          <div class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
-            ${gpCardsHtml}
+          <div class="relative flex items-center gap-1.5">
+            <button onclick="const el=document.getElementById('weeklyGpStrip'); if(el) el.scrollBy({left:-320,behavior:'smooth'});"
+                    class="hidden sm:flex w-8 h-16 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 items-center justify-center text-slate-200 shrink-0 transition" title="Sola Kaydır">◀</button>
+            <div id="weeklyGpStrip" class="flex-1 flex items-stretch gap-2.5 overflow-x-auto gp-strip-scroll pb-2.5">
+              ${gpCardsHtml}
+            </div>
+            <button onclick="const el=document.getElementById('weeklyGpStrip'); if(el) el.scrollBy({left:320,behavior:'smooth'});"
+                    class="hidden sm:flex w-8 h-16 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 items-center justify-center text-slate-200 shrink-0 transition" title="Sağa Kaydır">▶</button>
           </div>
         </div>
 
@@ -1621,6 +1627,7 @@ window.F1TRApp = (function() {
     else if (activeTab === "minilig") renderMiniLig(main);
     else if (activeTab === "champions") renderChampions(main);
     else if (activeTab === "news") window.F1TRNews.renderView(main, stateData);
+    else if (activeTab === "sim") { if (window.F1TRSim) window.F1TRSim.renderView(main, stateData); }
     else if (activeTab === "live") window.F1TRLive.renderView(main, stateData);
     else if (activeTab === "admin") {
       if (!adminUnlocked) {
