@@ -28,37 +28,37 @@
       "season": "Birinci Sezon",
       "driver": "@semikonen",
       "team": "Ferrari",
-      "note": "F1TR tarihinin ilk şampiyonu"
-    },
-    {
-      "season": "İkinci Sezon",
-      "driver": "@dogruvettel",
-      "team": "RB",
-      "note": "118 puanlık istikrar zaferi"
-    },
-    {
-      "season": "Mini Lig 1",
-      "driver": "@believeincl1",
-      "team": "",
-      "note": "1v1 eleme turnuvası şampiyonu"
+      "note": ""
     },
     {
       "season": "Üçüncü Sezon",
       "driver": "@believeincl1",
       "team": "Kick Sauber",
-      "note": "Kick Sauber ile 3. Sezon çifte zaferi (154 P)"
+      "note": "Kick Sauber ile 3. Sezon çifte zaferi"
+    },
+    {
+      "season": "Mini Lig 1",
+      "driver": "@believeincl1",
+      "team": "",
+      "note": "Mini Lig 1 şampiyonu"
+    },
+    {
+      "season": "İkinci Sezon",
+      "driver": "@dogruvettel",
+      "team": "Kick Sauber",
+      "note": ""
     },
     {
       "season": "Mini Lig 2",
       "driver": "@BeratE1905",
       "team": "",
-      "note": "2v2 → 1v1 Mini Lig 2 şampiyonu"
+      "note": ""
     },
     {
       "season": "Dördüncü Sezon",
       "driver": "@lecsixten",
-      "team": "Mercedes",
-      "note": "''O asla pes etmedi'' — Abu Dabi zaferi"
+      "team": "Williams",
+      "note": "''O asla pes etmedi''"
     }
   ],
   "rosters": {
