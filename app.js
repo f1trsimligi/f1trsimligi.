@@ -14,6 +14,7 @@ window.F1TRApp = (function() {
   let archiveSeason = "Dördüncü Sezon";
   let weeklySeason = "Dördüncü Sezon";
   let weeklyRaceIdx = -1; // -1 means latest race in selected season
+  let weeklyViewMode = "wdc"; // wdc | wcc
   let h2hMode = "race"; // race | quali
   let miniLigKey = "miniLig1"; // miniLig1 | miniLig2
   let miniLigSub = "bracket"; // bracket | poles
@@ -193,6 +194,13 @@ window.F1TRApp = (function() {
                d.teams.some(t => t.toLowerCase().includes(query));
       });
 
+      const maxWins = Math.max(0, ...st.drivers.map(x => x.wins || 0));
+      const maxPods = Math.max(0, ...st.drivers.map(x => x.podiums || 0));
+      const maxPoles = Math.max(0, ...st.drivers.map(x => x.poles || 0));
+      const maxFl = Math.max(0, ...st.drivers.map(x => x.fl || 0));
+      const validAvgs = st.drivers.filter(x => x.races > 0 && x.avgFinish > 0).map(x => x.avgFinish);
+      const bestAvg = validAvgs.length ? Math.min(...validAvgs) : 99;
+
       const rowsHtml = filteredDrivers.map((d) => {
         const realRank = st.drivers.indexOf(d) + 1;
         const primaryTeam = isAllTime ? (d.teams[d.teams.length - 1] || d.currentTeam) : d.currentTeam;
@@ -234,11 +242,31 @@ window.F1TRApp = (function() {
               </div>
             </td>
             <td class="py-3.5 px-2.5 text-center font-mono text-xs text-slate-400 tnum hidden sm:table-cell">${d.races}</td>
-            <td class="py-3.5 px-2.5 text-center font-mono text-xs font-bold tnum ${d.wins > 0 ? 'text-amber-300' : 'text-slate-600'}">${d.wins}</td>
-            <td class="py-3.5 px-2.5 text-center font-mono text-xs font-semibold tnum ${d.podiums > 0 ? 'text-slate-200' : 'text-slate-600'}">${d.podiums}</td>
-            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum hidden md:table-cell ${d.poles > 0 ? 'text-slate-200' : 'text-slate-600'}">${d.poles}</td>
-            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum hidden md:table-cell ${d.fl > 0 ? 'text-purple-300' : 'text-slate-600'}">${d.fl}</td>
-            <td class="py-3.5 px-2.5 text-center font-mono text-xs text-slate-400 tnum hidden lg:table-cell">${d.races ? d.avgFinish.toFixed(1) : "—"}</td>
+            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum">
+              ${(d.wins > 0 && d.wins === maxWins)
+                ? `<span class="stat-leader-pill stat-leader-win" title="En Çok Galibiyet">🏆 ${d.wins}</span>`
+                : `<span class="font-bold ${d.wins > 0 ? 'text-amber-300' : 'text-slate-600'}">${d.wins}</span>`}
+            </td>
+            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum">
+              ${(d.podiums > 0 && d.podiums === maxPods)
+                ? `<span class="stat-leader-pill stat-leader-pod" title="En Çok Podyum">★ ${d.podiums}</span>`
+                : `<span class="font-semibold ${d.podiums > 0 ? 'text-slate-200' : 'text-slate-600'}">${d.podiums}</span>`}
+            </td>
+            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum hidden md:table-cell">
+              ${(d.poles > 0 && d.poles === maxPoles)
+                ? `<span class="stat-leader-pill stat-leader-pole" title="En Çok Pole Pozisyonu">⚡ ${d.poles}</span>`
+                : `<span class="${d.poles > 0 ? 'text-orange-200/90 font-semibold' : 'text-slate-600'}">${d.poles}</span>`}
+            </td>
+            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum hidden md:table-cell">
+              ${(d.fl > 0 && d.fl === maxFl)
+                ? `<span class="stat-leader-pill stat-leader-fl" title="En Çok En Hızlı Tur">🟣 ${d.fl}</span>`
+                : `<span class="${d.fl > 0 ? 'text-purple-300 font-semibold' : 'text-slate-600'}">${d.fl}</span>`}
+            </td>
+            <td class="py-3.5 px-2.5 text-center font-mono text-xs tnum hidden lg:table-cell">
+              ${(d.races > 0 && Math.abs(d.avgFinish - bestAvg) < 0.01)
+                ? `<span class="stat-leader-pill stat-leader-avg" title="En İyi Ortalama Bitiş">${d.avgFinish.toFixed(1)}</span>`
+                : `<span class="text-slate-400">${d.races ? d.avgFinish.toFixed(1) : "—"}</span>`}
+            </td>
             <td class="py-3.5 pl-2 pr-4 text-right">
               <span class="pts-badge">${d.points}</span>
             </td>
@@ -888,69 +916,97 @@ window.F1TRApp = (function() {
     const wdcList = Object.entries(wdcMap).sort((a, b) => b[1].length - a[1].length);
     const wccList = Object.entries(wccMap).sort((a, b) => b[1].length - a[1].length);
 
-    const cardsHtml = champs.map((c, idx) => {
+    // 1. WDC Champion Cards (Driver's OWN team from roster/driverTeam, NEVER confused with WCC team!)
+    const wdcCardsHtml = champs.filter(c => c.driver).map((c) => {
+      const idx = champs.indexOf(c);
       const st = window.F1TREngine.computeStandings(stateData, c.season);
       const drv = st.drivers.find(d => d.pilot === c.driver);
-      const teamObj = c.team ? st.teams.find(t => t.team === c.team) : null;
-      const tm = c.team ? window.getTeamMeta(c.team) : null;
+      const driverOwnTeam = c.driverTeam
+        || (drv && drv.currentTeam)
+        || window.F1TREngine.getPilotTeam(stateData, c.season, c.driver, "")
+        || "";
+      const dtm = driverOwnTeam ? window.getTeamMeta(driverOwnTeam) : null;
 
       return `
-        <div class="panel-obsidian rounded-2xl p-5 space-y-3.5 border border-white/10 hover:border-amber-400/35 transition">
+        <div class="panel-obsidian rounded-2xl p-5 space-y-3 border border-white/10 hover:border-amber-400/40 transition relative overflow-hidden"
+             style="${dtm ? `background:linear-gradient(105deg, ${dtm.tintStart} 0%, rgba(13,16,23,0.96) 52%, #090B10 100%);` : ''}">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-amber-300">🏆 ${c.season.toUpperCase()}</span>
+            <span class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-amber-300">👑 ${c.season.toUpperCase()} • WDC</span>
             <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 font-mono text-[9.5px] font-bold text-amber-300 uppercase">RESMİ ŞAMPİYON</span>
-              <button onclick="window.F1TRApp.editChampionCard(${idx})" title="Özelleştir" class="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[10px] text-slate-300">✏️</button>
+              ${window.renderChampBadge("WDC", "", "!text-[9.5px]")}
+              <button onclick="window.F1TRApp.editChampionCard(${idx})" title="Düzenle" class="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[10px] text-slate-300">✏️</button>
             </div>
           </div>
 
-          <div class="p-4 rounded-xl bg-black/45 border-l-4 border-amber-400 flex items-center justify-between gap-3">
-            <div>
-              <div class="font-mono text-[9.5px] uppercase tracking-widest text-amber-300/90 font-bold">👑 PİLOTLAR ŞAMPİYONU (WDC)</div>
-              <button onclick="window.F1TRApp.openPilotProfile('${c.driver}')" class="font-racing italic font-black text-xl sm:text-2xl text-white hover:text-amber-300 transition mt-0.5 text-left">${c.driver}</button>
-              ${tm ? `<div class="text-xs font-semibold mt-0.5" style="color:${tm.colorLight};">${c.team}</div>` : ""}
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-3 min-w-0">
+              ${dtm ? window.renderTeamBadgeSvg(driverOwnTeam, 46) : `<div class="w-11 h-11 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-lg">👑</div>`}
+              <div class="min-w-0">
+                <button onclick="window.F1TRApp.openPilotProfile('${c.driver}')" class="font-racing italic font-black text-xl sm:text-2xl text-white hover:text-amber-300 transition text-left truncate block">${c.driver}</button>
+                ${dtm ? `<div class="text-xs font-bold mt-0.5" style="color:${dtm.colorLight};">${dtm.displayName}</div>` : `<div class="text-xs text-slate-400 mt-0.5">Eleme Turnuvası</div>`}
+              </div>
             </div>
             <div class="text-right font-mono shrink-0">
-              <div class="font-racing font-black text-xl text-amber-300">${drv ? drv.points : 0}p</div>
-              <div class="text-[10px] text-slate-400">${drv ? `${drv.wins}G • ${drv.podiums}P` : "Eleme"}</div>
+              <div class="font-racing font-black text-2xl text-amber-300 leading-none">${drv ? drv.points : 0}p</div>
+              <div class="text-[10px] text-slate-400 mt-1">${drv ? `${drv.wins}G • ${drv.podiums}P` : "Eleme"}</div>
             </div>
           </div>
 
-          ${tm ? `
-            <div class="px-4 py-3 rounded-xl flex items-center justify-between gap-3 shadow-lg"
-                 style="background:linear-gradient(90deg, ${tm.color} 0%, ${tm.color}bb 55%, ${tm.color}66 100%);">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background-color:${tm.logoBg};">
-                  ${window.renderTeamLogoImg(c.team, "h-5 w-auto max-w-[26px] object-contain shrink-0")}
-                </div>
-                <div class="min-w-0">
-                  <div class="font-mono text-[9px] font-bold uppercase tracking-widest text-white/80">TAKIMLAR ŞAMPİYONU (WCC)</div>
-                  <div class="font-racing italic font-black text-lg text-white uppercase leading-none mt-0.5 truncate">${tm.displayName}</div>
+          ${c.note ? `<div class="text-xs italic text-slate-300/90 pt-2 border-t border-white/[0.07]">"${c.note}"</div>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    // 2. WCC Champion Cards (Completely separate section for Constructors!)
+    const wccCardsHtml = champs.filter(c => c.team).map((c) => {
+      const idx = champs.indexOf(c);
+      const st = window.F1TREngine.computeStandings(stateData, c.season);
+      const teamObj = st.teams.find(t => t.team === c.team);
+      const tm = window.getTeamMeta(c.team);
+      const fallbackCar = window.getFallbackCarDataUri(c.team);
+
+      return `
+        <div class="panel-obsidian rounded-2xl p-5 space-y-3 border transition relative overflow-hidden"
+             style="border-color:${tm.color}55;background:linear-gradient(100deg, ${tm.tintStart} 0%, rgba(13,16,23,0.95) 55%, #090B10 100%);">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-racing text-xs font-bold uppercase tracking-[0.16em]" style="color:${tm.colorLight};">🏎️ ${c.season.toUpperCase()} • WCC</span>
+            <div class="flex items-center gap-1.5">
+              ${window.renderChampBadge("WCC", "", "!text-[9.5px]")}
+              <button onclick="window.F1TRApp.editChampionCard(${idx})" title="Düzenle" class="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[10px] text-slate-300">✏️</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${window.renderTeamBadgeSvg(c.team, 48)}
+              <div class="min-w-0">
+                <div class="font-racing italic font-black text-2xl text-white uppercase leading-none truncate">${tm.displayName}</div>
+                <div class="font-mono text-[11px] text-slate-300 mt-1.5">
+                  ${teamObj ? `${teamObj.points} PTS • ${teamObj.wins}G • ${teamObj.podiums}P` : "Resmi WCC Şampiyonu"}
                 </div>
               </div>
-              <span class="px-2.5 py-1 rounded-lg bg-black/45 font-mono text-xs font-black text-white shrink-0">${teamObj ? teamObj.points : 0}p</span>
             </div>
-          ` : ""}
-
-          ${c.note ? `<div class="text-xs italic text-slate-400 pt-1">"${c.note}"</div>` : ""}
+            <img src="${tm.carUrl || fallbackCar}" alt="${c.team}" onerror="this.onerror=null;this.src='${fallbackCar}';"
+                 class="h-11 sm:h-12 w-auto max-w-[175px] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)] shrink-0">
+          </div>
         </div>
       `;
     }).join("");
 
     container.innerHTML = `
-      <div class="space-y-5">
+      <div class="space-y-6">
         <div class="panel-obsidian rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">F1TR SİMÜLASYON LİGİ • HALL OF FAME</div>
             <h2 class="font-racing italic font-black text-2xl sm:text-3xl uppercase text-white mt-0.5">RESMİ ŞAMPİYONLAR MÜZESİ</h2>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="window.F1TRApp.addChampionCard()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-racing text-xs font-bold uppercase tracking-wider">+ Şampiyon Ekle</button>
+            <button onclick="window.F1TRApp.setTab('admin')" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-racing text-xs font-bold uppercase tracking-wider">+ Şampiyon Yönet</button>
             <button onclick="window.F1TRApp.exportNodePng('championsExportArea', 'F1TR_Sampiyonlar_Muzesi')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-racing text-xs font-bold uppercase tracking-wider">📸 PNG İndir</button>
           </div>
         </div>
 
-        <div id="championsExportArea" class="space-y-5">
+        <div id="championsExportArea" class="space-y-6">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="panel-obsidian rounded-2xl p-5 space-y-2.5">
               <div class="font-racing text-xs font-bold uppercase tracking-[0.16em] text-amber-300 mb-2">👑 PİLOTLAR KUPA VİTRİNİ (WDC)</div>
@@ -987,8 +1043,24 @@ window.F1TRApp = (function() {
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            ${cardsHtml}
+          <div class="space-y-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-1.5 h-6 rounded-full bg-amber-400"></span>
+              <h3 class="font-racing italic font-black text-lg sm:text-xl uppercase text-white">PİLOTLAR ŞAMPİYONLARI (WDC)</h3>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${wdcCardsHtml}
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-1.5 h-6 rounded-full bg-cyan-400"></span>
+              <h3 class="font-racing italic font-black text-lg sm:text-xl uppercase text-white">TAKIMLAR ŞAMPİYONLARI (WCC)</h3>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${wccCardsHtml}
+            </div>
           </div>
         </div>
       </div>
@@ -1012,29 +1084,46 @@ window.F1TRApp = (function() {
     return name.replace(/\s*GP$/i, "").slice(0, 3).toUpperCase();
   }
 
-  function getGpFlag(name) {
+  function getGpCountryInfo(name) {
     const low = (name || "").toLowerCase();
-    const flags = [
-      ["bahreyn", "🇧🇭"], ["suudi", "🇸🇦"], ["avustralya", "🇦🇺"], ["japonya", "🇯🇵"],
-      ["çin", "🇨🇳"], ["miami", "🇺🇸"], ["abd", "🇺🇸"], ["imola", "🇮🇹"], ["monza", "🇮🇹"],
-      ["monaco", "🇲🇨"], ["kanada", "🇨🇦"], ["ispanya", "🇪🇸"], ["barcelona", "🇪🇸"],
-      ["avusturya", "🇦🇹"], ["silverstone", "🇬🇧"], ["macaristan", "🇭🇺"],
-      ["belçika", "🇧🇪"], ["azerbaycan", "🇦🇿"], ["brezilya", "🇧🇷"],
-      ["katar", "🇶🇦"], ["abu dhabi", "🇦🇪"]
+    const map = [
+      ["bahreyn", "bh", "Bahreyn"], ["suudi", "sa", "Suudi Arabistan"], ["avustralya", "au", "Avustralya"],
+      ["japonya", "jp", "Japonya"], ["çin", "cn", "Çin"], ["miami", "us", "ABD"], ["abd", "us", "ABD"],
+      ["imola", "it", "İtalya"], ["monza", "it", "İtalya"], ["monaco", "mc", "Monako"],
+      ["kanada", "ca", "Kanada"], ["ispanya", "es", "İspanya"], ["barcelona", "es", "İspanya"],
+      ["avusturya", "at", "Avusturya"], ["silverstone", "gb", "Britanya"], ["macaristan", "hu", "Macaristan"],
+      ["belçika", "be", "Belçika"], ["azerbaycan", "az", "Azerbaycan"], ["brezilya", "br", "Brezilya"],
+      ["katar", "qa", "Katar"], ["abu dhabi", "ae", "BAE"], ["las vegas", "us", "ABD"],
+      ["singapur", "sg", "Singapur"], ["hollanda", "nl", "Hollanda"], ["meksika", "mx", "Meksika"]
     ];
-    for (const [k, fl] of flags) if (low.includes(k)) return fl;
-    return "🏁";
+    for (const [k, code, country] of map) {
+      if (low.includes(k)) return { code, country };
+    }
+    return { code: "un", country: "GP" };
+  }
+
+  function renderGpFlagImg(name, cls = "w-7 h-5 rounded object-cover border border-white/15 shrink-0") {
+    const { code, country } = getGpCountryInfo(name);
+    if (code === "un") return `<span class="text-base">🏁</span>`;
+    return `<img src="https://flagcdn.com/w80/${code}.png" alt="${country}" crossorigin="anonymous" loading="lazy" class="${cls}">`;
+  }
+
+  function getChronologicalSeasonRaces(seasonName) {
+    const raw = (stateData.races || []).filter(r => r.season === seasonName && r.scoring !== "none");
+    if (raw.length <= 1) return raw;
+    const first = (raw[0].raceName || "").toLowerCase();
+    const last = (raw[raw.length - 1].raceName || "").toLowerCase();
+    if (first.includes("bahreyn") || last.includes("abu dhabi")) {
+      return raw.slice();
+    }
+    return raw.slice().reverse();
   }
 
   function renderWeekly(container) {
     const seasons = window.F1TREngine.getSeasonsList(stateData);
     if (!seasons.includes(weeklySeason) && seasons.length) weeklySeason = seasons[0];
 
-    const races = (stateData.races || [])
-      .filter(r => r.season === weeklySeason && r.scoring !== "none")
-      .slice()
-      .reverse();
-
+    const races = getChronologicalSeasonRaces(weeklySeason);
     if (!races.length) {
       container.innerHTML = `<div class="panel-obsidian rounded-2xl p-10 text-center text-slate-400">Bu sezonda henüz yarış kaydı yok.</div>`;
       return;
@@ -1050,115 +1139,208 @@ window.F1TRApp = (function() {
     const prevData = Object.assign({}, stateData, { races: slicePrev });
 
     const curSt = window.F1TREngine.computeStandings(curData, weeklySeason);
-    const prevSt = slicePrev.length ? window.F1TREngine.computeStandings(prevData, weeklySeason) : { drivers: [] };
-
-    const prevRankMap = {};
-    prevSt.drivers.forEach((d, idx) => { prevRankMap[d.pilot] = idx + 1; });
-
-    const thisRacePtsMap = {};
-    const thisRacePosMap = {};
-    const onlyThisData = Object.assign({}, stateData, { races: [selectedRace] });
-    const onlyThisSt = window.F1TREngine.computeStandings(onlyThisData, weeklySeason);
-    onlyThisSt.drivers.forEach(d => { thisRacePtsMap[d.pilot] = d.points; });
-    (selectedRace.results || []).forEach((res, idx) => {
-      thisRacePosMap[res.pilot] = res.dnf ? "DNF" : `P${idx + 1}`;
-    });
+    const prevSt = slicePrev.length ? window.F1TREngine.computeStandings(prevData, weeklySeason) : { drivers: [], teams: [] };
 
     const winner = (selectedRace.results && selectedRace.results[0]) ? selectedRace.results[0].pilot : "—";
     const pole = selectedRace.pole || "—";
     const fl = selectedRace.fastestLap || "—";
-    const leaderPts = curSt.drivers[0] ? curSt.drivers[0].points : 0;
 
     const gpCardsHtml = races.map((r, idx) => {
       const active = idx === weeklyRaceIdx;
       const rWin = (r.results && r.results[0]) ? r.results[0].pilot : "—";
       const isSprint = (r.raceName || "").toLowerCase().includes("sprint") || r.scoring === "sprint";
+      const info = getGpCountryInfo(r.raceName);
       return `
         <button onclick="window.F1TRApp.setWeeklyRace(${idx})"
-                class="text-left min-w-[160px] sm:min-w-[178px] p-3 rounded-xl border transition shrink-0 ${active ? 'bg-cyan-500/15 border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)]' : 'bg-black/40 border-white/10 hover:border-white/25'}">
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-lg leading-none">${getGpFlag(r.raceName)}</span>
-            <span class="px-2 py-0.5 rounded font-mono text-[9.5px] font-bold ${active ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'}">${String(idx + 1).padStart(2, "0")}. YARIŞ</span>
+                class="text-left min-w-[168px] sm:min-w-[184px] p-3 rounded-xl border transition shrink-0 ${active ? 'bg-cyan-500/15 border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.22)]' : 'bg-black/40 border-white/10 hover:border-white/25'}">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            ${renderGpFlagImg(r.raceName, "w-7 h-5 rounded object-cover border border-white/15 shrink-0")}
+            <div class="flex flex-col items-end gap-0.5">
+              <span class="px-2 py-0.5 rounded font-mono text-[9.5px] font-bold ${active ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'}">${String(idx + 1).padStart(2, "0")}. YARIŞ</span>
+              ${isSprint ? '<span class="px-1.5 rounded bg-orange-500/25 text-orange-300 font-mono text-[8.5px] font-bold">SPRINT</span>' : ''}
+            </div>
           </div>
           <div class="font-racing italic font-black text-sm uppercase text-white truncate">${(r.raceName || "").replace(/\s*GP$/i, "")}</div>
-          <div class="flex items-center justify-between gap-1 mt-1 font-mono text-[10px]">
-            ${isSprint ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">SPRINT</span>' : '<span class="text-slate-500">GP</span>'}
+          <div class="flex items-center justify-between gap-1.5 mt-1 font-mono text-[10px]">
+            <span class="${active ? 'text-cyan-300 font-bold' : 'text-slate-500'}">${info.country}</span>
             <span class="text-amber-300 truncate">🏆 ${rWin}</span>
           </div>
         </button>
       `;
     }).join("");
 
-    const rowsHtml = curSt.drivers.map((d, idx) => {
-      const rank = idx + 1;
-      const prevRank = prevRankMap[d.pilot];
-      let deltaHtml = `<span class="text-slate-600">-</span>`;
-      if (prevRank) {
-        const diff = prevRank - rank;
-        if (diff > 0) deltaHtml = `<span class="text-emerald-400 font-bold">▲${diff}</span>`;
-        else if (diff < 0) deltaHtml = `<span class="text-red-400 font-bold">▼${Math.abs(diff)}</span>`;
-      }
+    let tableHtml = "";
+    if (weeklyViewMode === "wcc") {
+      const prevTeamRank = {};
+      (prevSt.teams || []).forEach((t, i) => { prevTeamRank[t.team] = i + 1; });
+      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace] }), weeklySeason);
+      const thisTeamPts = {};
+      (onlyThisSt.teams || []).forEach(t => { thisTeamPts[t.team] = t.points; });
+      const leaderTeamPts = curSt.teams[0] ? curSt.teams[0].points : 0;
 
-      const tm = window.getTeamMeta(d.currentTeam);
-      const thisPos = thisRacePosMap[d.pilot] || "—";
-      const thisPts = thisRacePtsMap[d.pilot] || 0;
-      const thisRaceHtml = thisPos === "DNF"
-        ? `<span class="text-red-400 font-bold">DNF</span>`
-        : thisPts > 0
-          ? `<span class="text-cyan-300 font-bold">${thisPos} (+${thisPts}p)</span>`
-          : `<span class="text-slate-400">${thisPos}</span>`;
+      const tRows = curSt.teams.map((t, idx) => {
+        const rank = idx + 1;
+        const pRank = prevTeamRank[t.team];
+        let deltaHtml = `<span class="text-slate-600">-</span>`;
+        if (pRank) {
+          const diff = pRank - rank;
+          if (diff > 0) deltaHtml = `<span class="text-emerald-400 font-bold">▲${diff}</span>`;
+          else if (diff < 0) deltaHtml = `<span class="text-red-400 font-bold">▼${Math.abs(diff)}</span>`;
+        }
+        const tm = window.getTeamMeta(t.team);
+        const tp = thisTeamPts[t.team] || 0;
+        return `
+          <tr class="career-row">
+            <td class="py-3 pl-4 pr-2 font-mono font-bold text-xs ${rank <= 3 ? 'text-amber-300' : 'text-slate-400'}">${String(rank).padStart(2, "0")}</td>
+            <td class="py-3 px-2 text-center font-mono text-[11px]">${deltaHtml}</td>
+            <td class="py-3 px-2 whitespace-nowrap">
+              <div class="flex items-center gap-2.5">
+                <span class="w-1 h-5 rounded-full shrink-0" style="background:${tm.color};"></span>
+                ${window.renderTeamLogoImg(t.team, "h-4 w-auto max-w-[22px] object-contain shrink-0")}
+                <span class="font-racing italic font-bold text-sm text-white uppercase">${tm.displayName}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-center font-mono text-xs ${tp > 0 ? 'text-cyan-300 font-bold' : 'text-slate-500'}">${tp > 0 ? `+${tp}p` : "0p"}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-amber-300 font-bold">${t.wins}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-cyan-300 font-bold">${t.podiums}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs">${idx === 0 ? '<span class="text-amber-300 font-bold">LİDER</span>' : `<span class="text-slate-400">-${leaderTeamPts - t.points}p</span>`}</td>
+            <td class="py-3 pl-2 pr-4 text-right font-racing font-black text-base text-white tnum">${t.points}</td>
+          </tr>
+        `;
+      }).join("");
 
-      const gapHtml = idx === 0
-        ? `<span class="text-amber-300 font-bold">LİDER</span>`
-        : `<span class="text-slate-400">-${leaderPts - d.points}p</span>`;
-
-      return `
-        <tr class="career-row" onclick="window.F1TRApp.openPilotProfile('${d.pilot}')">
-          <td class="py-3 pl-4 pr-2 font-mono font-bold text-xs ${rank <= 3 ? 'text-amber-300' : 'text-slate-400'}">${String(rank).padStart(2, "0")}</td>
-          <td class="py-3 px-2 text-center font-mono text-[11px]">${deltaHtml}</td>
-          <td class="py-3 px-2 whitespace-nowrap">
-            <div class="flex items-center gap-2.5">
-              <span class="w-1 h-5 rounded-full shrink-0" style="background:${tm.color};"></span>
-              ${window.renderTeamLogoImg(d.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
-              <span class="font-racing italic font-bold text-sm text-white">${d.pilot}</span>
-              ${d.nickname ? `<span class="hidden sm:inline font-mono text-[10px] text-slate-500">[${d.nickname}]</span>` : ""}
-            </div>
-          </td>
-          <td class="py-3 px-3 text-center font-mono text-xs whitespace-nowrap">${thisRaceHtml}</td>
-          <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-amber-300 font-bold">${d.wins}</td>
-          <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-cyan-300 font-bold">${d.podiums}</td>
-          <td class="hidden md:table-cell py-3 px-2 text-center font-mono text-xs text-slate-300">${d.poles}</td>
-          <td class="py-3 px-3 text-right font-mono text-xs whitespace-nowrap">${gapHtml}</td>
-          <td class="py-3 pl-2 pr-4 text-right font-racing font-black text-base text-white tnum">${d.points}</td>
-        </tr>
+      tableHtml = `
+        <table class="w-full border-collapse career-table">
+          <thead>
+            <tr>
+              <th class="text-left pl-4 w-10">#</th>
+              <th class="text-center w-10">Δ</th>
+              <th class="text-left">TAKIM</th>
+              <th class="text-center">BU YARIŞ</th>
+              <th class="hidden sm:table-cell text-center">GALİBİYET</th>
+              <th class="hidden sm:table-cell text-center">PODYUM</th>
+              <th class="text-right pr-3">FARK</th>
+              <th class="text-right pr-4">PUAN</th>
+            </tr>
+          </thead>
+          <tbody>${tRows}</tbody>
+        </table>
       `;
-    }).join("");
+    } else {
+      const prevRankMap = {};
+      prevSt.drivers.forEach((d, idx) => { prevRankMap[d.pilot] = idx + 1; });
+
+      const thisRacePtsMap = {};
+      const thisRacePosMap = {};
+      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace] }), weeklySeason);
+      onlyThisSt.drivers.forEach(d => { thisRacePtsMap[d.pilot] = d.points; });
+      (selectedRace.results || []).forEach((res, idx) => {
+        thisRacePosMap[res.pilot] = res.dnf ? "DNF" : `P${idx + 1}`;
+      });
+      const leaderPts = curSt.drivers[0] ? curSt.drivers[0].points : 0;
+
+      const dRows = curSt.drivers.map((d, idx) => {
+        const rank = idx + 1;
+        const prevRank = prevRankMap[d.pilot];
+        let deltaHtml = `<span class="text-slate-600">-</span>`;
+        if (prevRank) {
+          const diff = prevRank - rank;
+          if (diff > 0) deltaHtml = `<span class="text-emerald-400 font-bold">▲${diff}</span>`;
+          else if (diff < 0) deltaHtml = `<span class="text-red-400 font-bold">▼${Math.abs(diff)}</span>`;
+        }
+        const tm = window.getTeamMeta(d.currentTeam);
+        const thisPos = thisRacePosMap[d.pilot] || "—";
+        const thisPts = thisRacePtsMap[d.pilot] || 0;
+        const thisRaceHtml = thisPos === "DNF"
+          ? `<span class="text-red-400 font-bold">DNF</span>`
+          : thisPts > 0
+            ? `<span class="text-cyan-300 font-bold">${thisPos} (+${thisPts}p)</span>`
+            : `<span class="text-slate-400">${thisPos}</span>`;
+
+        return `
+          <tr class="career-row" onclick="window.F1TRApp.openPilotProfile('${d.pilot}')">
+            <td class="py-3 pl-4 pr-2 font-mono font-bold text-xs ${rank <= 3 ? 'text-amber-300' : 'text-slate-400'}">${String(rank).padStart(2, "0")}</td>
+            <td class="py-3 px-2 text-center font-mono text-[11px]">${deltaHtml}</td>
+            <td class="py-3 px-2 whitespace-nowrap">
+              <div class="flex items-center gap-2.5">
+                <span class="w-1 h-5 rounded-full shrink-0" style="background:${tm.color};"></span>
+                ${window.renderTeamLogoImg(d.currentTeam, "h-4 w-auto max-w-[20px] object-contain shrink-0")}
+                <span class="font-racing italic font-bold text-sm text-white">${d.pilot}</span>
+                ${d.nickname ? `<span class="hidden sm:inline font-mono text-[10px] text-slate-500">[${d.nickname}]</span>` : ""}
+              </div>
+            </td>
+            <td class="py-3 px-3 text-center font-mono text-xs whitespace-nowrap">${thisRaceHtml}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-amber-300 font-bold">${d.wins}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center font-mono text-xs text-cyan-300 font-bold">${d.podiums}</td>
+            <td class="hidden md:table-cell py-3 px-2 text-center font-mono text-xs text-slate-300">${d.poles}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs whitespace-nowrap">${idx === 0 ? '<span class="text-amber-300 font-bold">LİDER</span>' : `<span class="text-slate-400">-${leaderPts - d.points}p</span>`}</td>
+            <td class="py-3 pl-2 pr-4 text-right font-racing font-black text-base text-white tnum">${d.points}</td>
+          </tr>
+        `;
+      }).join("");
+
+      tableHtml = `
+        <table class="w-full border-collapse career-table">
+          <thead>
+            <tr>
+              <th class="text-left pl-4 w-10">#</th>
+              <th class="text-center w-10">Δ</th>
+              <th class="text-left">PİLOT</th>
+              <th class="text-center">BU YARIŞ</th>
+              <th class="hidden sm:table-cell text-center">GALİBİYET</th>
+              <th class="hidden sm:table-cell text-center">PODYUM</th>
+              <th class="hidden md:table-cell text-center">POLE</th>
+              <th class="text-right pr-3">FARK</th>
+              <th class="text-right pr-4">PUAN</th>
+            </tr>
+          </thead>
+          <tbody>${dRows}</tbody>
+        </table>
+      `;
+    }
 
     container.innerHTML = `
       <div class="space-y-4">
-        <div class="panel-obsidian rounded-2xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              ${seasons.map(s => `
-                <button onclick="window.F1TRApp.setWeeklySeason('${s}')"
-                        class="px-3 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition whitespace-nowrap ${weeklySeason === s ? 'bg-cyan-400 text-slate-950 shadow' : 'bg-white/5 text-slate-400 hover:text-white'}">
-                  ${s}
-                </button>
-              `).join("")}
+        <div class="panel-obsidian rounded-2xl p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="window.F1TRApp.setWeeklySeason(this.value)" class="f1-input !w-auto text-xs font-bold">
+                ${seasons.map(s => `<option value="${s}" ${s === weeklySeason ? 'selected' : ''}>${s}</option>`).join("")}
+              </select>
+
+              <div class="flex items-center gap-1">
+                <button onclick="window.F1TRApp.stepWeeklyRace(-1)" ${weeklyRaceIdx <= 0 ? 'disabled' : ''} class="w-8 h-9 rounded-xl bg-white/[0.07] hover:bg-white/15 disabled:opacity-30 text-xs font-bold text-white">◀</button>
+                <select onchange="window.F1TRApp.setWeeklyRace(Number(this.value))" class="f1-input !w-auto text-xs font-mono font-bold text-cyan-200">
+                  ${races.map((r, i) => `<option value="${i}" ${i === weeklyRaceIdx ? 'selected' : ''}>${i + 1}. Yarış — ${r.raceName}</option>`).join("")}
+                </select>
+                <button onclick="window.F1TRApp.stepWeeklyRace(1)" ${weeklyRaceIdx >= races.length - 1 ? 'disabled' : ''} class="w-8 h-9 rounded-xl bg-white/[0.07] hover:bg-white/15 disabled:opacity-30 text-xs font-bold text-white">▶</button>
+              </div>
+
+              <div class="inline-flex p-1 rounded-xl bg-black/50 border border-white/10">
+                <button onclick="window.F1TRApp.setWeeklyViewMode('wdc')" class="px-3 py-1 rounded-lg text-xs font-racing font-bold transition ${weeklyViewMode === 'wdc' ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'}">Pilotlar (WDC)</button>
+                <button onclick="window.F1TRApp.setWeeklyViewMode('wcc')" class="px-3 py-1 rounded-lg text-xs font-racing font-bold transition ${weeklyViewMode === 'wcc' ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'}">Takımlar (WCC)</button>
+              </div>
             </div>
-            <span class="font-mono text-[10.5px] text-slate-400">İstediğin GP kartına tıkla → o yarış sonundaki tabloyu gör</span>
+
+            <button onclick="window.F1TRApp.exportNodePng('weeklyExportArea', 'F1TR_${weeklySeason}_H${weeklyRaceIdx + 1}')" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-racing text-xs font-bold uppercase tracking-wider shadow">📸 Anlık Tabloyu PNG İndir</button>
           </div>
+
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-cyan-400 font-bold uppercase tracking-[0.16em]">SEZON TAKVİMİ • YARIŞ SEÇ</span>
+            <span class="text-slate-400 hidden sm:inline">İstediğin GP kartına tıkla → o yarış sonundaki tabloyu gör</span>
+          </div>
+
           <div class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
             ${gpCardsHtml}
           </div>
         </div>
 
-        <div class="career-table-wrap">
+        <div id="weeklyExportArea" class="career-table-wrap">
           <div class="px-5 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <span class="text-2xl">${getGpFlag(selectedRace.raceName)}</span>
+            <div class="flex items-center gap-3.5">
+              ${renderGpFlagImg(selectedRace.raceName, "w-11 h-7 rounded-md object-cover border border-white/20 shadow shrink-0")}
               <div>
-                <div class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-400">${weeklySeason.toUpperCase()} • ${weeklyRaceIdx + 1}. YARIŞ SONU PİLOTLAR (WDC) TABLOSU</div>
+                <div class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-400">${weeklySeason.toUpperCase()} • ${weeklyRaceIdx + 1}. YARIŞ SONU ${weeklyViewMode === 'wcc' ? 'TAKIMLAR (WCC)' : 'PİLOTLAR (WDC)'} TABLOSU</div>
                 <h2 class="font-racing italic font-black text-xl sm:text-2xl uppercase text-white leading-tight">${(selectedRace.raceName || "").toUpperCase()} SONRASI</h2>
               </div>
             </div>
@@ -1180,26 +1362,7 @@ window.F1TRApp = (function() {
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full border-collapse career-table">
-              <thead>
-                <tr>
-                  <th class="text-left pl-4 w-10">#</th>
-                  <th class="text-center w-10">Δ</th>
-                  <th class="text-left">PİLOT</th>
-                  <th class="text-center">BU YARIŞ</th>
-                  <th class="hidden sm:table-cell text-center">GALİBİYET</th>
-                  <th class="hidden sm:table-cell text-center">PODYUM</th>
-                  <th class="hidden md:table-cell text-center">POLE</th>
-                  <th class="text-right pr-3">FARK</th>
-                  <th class="text-right pr-4">PUAN</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rowsHtml}
-              </tbody>
-            </table>
-          </div>
+          <div class="overflow-x-auto">${tableHtml}</div>
         </div>
       </div>
     `;
@@ -1937,6 +2100,12 @@ window.F1TRApp = (function() {
     setArchiveSeason(s) { archiveSeason = s; renderCurrentTab(); },
     setWeeklySeason(s) { weeklySeason = s; weeklyRaceIdx = -1; renderCurrentTab(); },
     setWeeklyRace(idx) { weeklyRaceIdx = idx; renderCurrentTab(); },
+    stepWeeklyRace(delta) {
+      const races = getChronologicalSeasonRaces(weeklySeason);
+      const next = weeklyRaceIdx + delta;
+      if (next >= 0 && next < races.length) { weeklyRaceIdx = next; renderCurrentTab(); }
+    },
+    setWeeklyViewMode(m) { weeklyViewMode = m; renderCurrentTab(); },
     setH2HMode(m) { h2hMode = m; renderCurrentTab(); },
     setMiniLig(k) { miniLigKey = k; renderCurrentTab(); },
     setMiniLigSub(s) { miniLigSub = s; renderCurrentTab(); },
