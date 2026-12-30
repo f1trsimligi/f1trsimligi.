@@ -1826,7 +1826,17 @@ window.F1TRApp = (function() {
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
     const s = Math.floor((diff % 60000) / 1000);
-    timerEl.textContent = `${String(d).padStart(2,"0")}G : ${String(h).padStart(2,"0")}S : ${String(m).padStart(2,"0")}D : ${String(s).padStart(2,"0")}SN`;
+    timerEl.innerHTML = [
+      { v: String(d).padStart(2, "0"), l: "GÜN" },
+      { v: String(h).padStart(2, "0"), l: "SAAT" },
+      { v: String(m).padStart(2, "0"), l: "DAK" },
+      { v: String(s).padStart(2, "0"), l: "SAN" }
+    ].map((u, i) => `
+      <div class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#031618]/85 border border-teal-400/40 shadow-[0_0_16px_rgba(20,184,166,0.18)] text-center min-w-[58px] sm:min-w-[68px]">
+        <div class="font-racing font-black text-xl sm:text-3xl ${i === 3 ? 'text-amber-300' : 'text-teal-300'} leading-none tnum">${u.v}</div>
+        <div class="font-mono text-[8.5px] sm:text-[9.5px] font-bold tracking-[0.16em] text-slate-300/80 mt-0.5">${u.l}</div>
+      </div>
+    `).join('<span class="font-racing font-black text-lg sm:text-2xl text-amber-400/75">:</span>');
   }
   if (!cdInterval) cdInterval = setInterval(updateCountdownBanner, 1000);
 
