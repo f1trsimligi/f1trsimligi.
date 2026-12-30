@@ -29,6 +29,16 @@ window.F1TRNews = (function() {
         textCls: "text-cyan-300"
       };
     }
+    if (c.includes("ALL-STAR") || c.includes("ALL STAR")) {
+      return {
+        label: cat || "ALL-STAR KULİS",
+        dot: "bg-amber-400",
+        accent: "#F59E0B",
+        pillCls: "bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-[0_0_12px_rgba(245,158,11,0.4)]",
+        borderCls: "border-amber-400/40 hover:border-amber-300",
+        textCls: "text-amber-300"
+      };
+    }
     if (c.includes("TRANSFER") || c.includes("KULİS")) {
       return {
         label: cat || "TRANSFER",
@@ -339,6 +349,118 @@ window.F1TRNews = (function() {
         ` : ""}
       </div>
     `;
+  }
+
+
+  // ========================================================================
+  // Admin Haber Formu Otomatik Geliştirici (ALL-STAR KULİS + Görsel Yükleme)
+  // ========================================================================
+  function compressImageToDataUrl(file, maxW, quality, cb) {
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onload = function() {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxW) {
+          h = Math.round(h * (maxW / w));
+          w = maxW;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        cb(dataUrl);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function enhanceAdminNewsForm() {
+    const root = document.getElementById("mainContent");
+    if (!root) return;
+
+    // 1) Kategori select kutusuna ALL-STAR KULİS ekle
+    root.querySelectorAll("select").forEach(sel => {
+      const opts = Array.from(sel.options).map(o => (o.value || o.text || "").toLocaleUpperCase("tr-TR"));
+      const isNewsCat = opts.some(t => t.includes("SON DAKİKA") || t.includes("RÖPORTAJ") || t.includes("TRANSFER"));
+      if (isNewsCat && !opts.some(t => t.includes("ALL-STAR"))) {
+        const opt = document.createElement("option");
+        opt.value = "ALL-STAR KULİS";
+        opt.textContent = "⭐ ALL-STAR KULİS";
+        sel.insertBefore(opt, sel.options[1] || null);
+      }
+    });
+
+    // 2) Görsel URL kutusunun altına "Bilgisayardan Görsel Seç" butonu ekle
+    root.querySelectorAll("input[type='text'], input[type='url'], input:not([type])").forEach(inp => {
+      if (inp.dataset.f1trImgEnhanced) return;
+      const hint = ((inp.id || "") + " " + (inp.name || "") + " " + (inp.placeholder || "")).toLocaleLowerCase("tr-TR");
+      const isImgField = hint.includes("görsel") || hint.includes("gorsel") || hint.includes("resim") || hint.includes("image") || hint.includes("img") || hint.includes("foto") || hint.includes("kapak");
+      if (!isImgField) return;
+
+      inp.dataset.f1trImgEnhanced = "1";
+      const wrap = document.createElement("div");
+      wrap.className = "mt-2 flex flex-wrap items-center gap-2";
+
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = "image/*";
+      fileInput.className = "hidden";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "px-3 py-1.5 rounded-lg bg-[#E10600]/20 hover:bg-[#E10600]/35 border border-[#E10600]/50 text-red-200 font-racing text-[11px] font-bold uppercase tracking-wider transition";
+      btn.textContent = "📁 Bilgisayardan Görsel Seç";
+      btn.onclick = () => fileInput.click();
+
+      const status = document.createElement("span");
+      status.className = "font-mono text-[10px] text-slate-400";
+      status.textContent = "PNG/JPG seçersen otomatik siteye gömülür";
+
+      const preview = document.createElement("img");
+      preview.className = "hidden mt-2 max-h-36 rounded-lg border border-white/15 object-cover";
+
+      fileInput.onchange = function() {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) return;
+        status.textContent = "Görsel hazırlanıyor...";
+        compressImageToDataUrl(f, 1080, 0.82, function(dataUrl) {
+          inp.value = dataUrl;
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+          preview.src = dataUrl;
+          preview.classList.remove("hidden");
+          status.textContent = "✅ Yüklendi (" + Math.round(dataUrl.length / 1024) + " KB) — Şimdi Haberi Yayınla'ya bas!";
+          status.className = "font-mono text-[10px] text-emerald-400 font-semibold";
+        });
+      };
+
+      wrap.appendChild(fileInput);
+      wrap.appendChild(btn);
+      wrap.appendChild(status);
+      inp.insertAdjacentElement("afterend", wrap);
+      wrap.insertAdjacentElement("afterend", preview);
+    });
+  }
+
+  // DOM değişikliklerini izle (Admin sekmesi açıldığında otomatik çalışsın)
+  if (typeof MutationObserver !== "undefined") {
+    const startObserver = () => {
+      const target = document.getElementById("mainContent");
+      if (!target) { setTimeout(startObserver, 400); return; }
+      const obs = new MutationObserver(() => enhanceAdminNewsForm());
+      obs.observe(target, { childList: true, subtree: true });
+      enhanceAdminNewsForm();
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", startObserver);
+    } else {
+      startObserver();
+    }
   }
 
   return {
