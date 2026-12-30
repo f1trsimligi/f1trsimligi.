@@ -15,6 +15,7 @@ window.F1TRApp = (function() {
   let weeklySeason = "Dördüncü Sezon";
   let weeklyRaceIdx = -1; // -1 means latest race in selected season
   let weeklyViewMode = "wdc"; // wdc | wcc
+  let trackKingsQuery = "";
   let h2hMode = "race"; // race | quali
   let miniLigKey = "miniLig1"; // miniLig1 | miniLig2
   let miniLigSub = "bracket"; // bracket | poles
@@ -1614,6 +1615,170 @@ window.F1TRApp = (function() {
     `;
   }
 
+  function normalizeTrackKey(raceName) {
+    let n = (raceName || "").trim();
+    n = n.replace(/\s*sprint$/i, "").trim();
+    return n || "Bilinmeyen Pist";
+  }
+
+  function renderTrackKings(container) {
+    const races = (stateData.races || []).filter(r => r.scoring !== "none");
+    const trackMap = {};
+
+    races.forEach(r => {
+      const key = normalizeTrackKey(r.raceName);
+      if (!trackMap[key]) {
+        trackMap[key] = { name: key, raceCount: 0, seasons: new Set(), drivers: {} };
+      }
+      trackMap[key].raceCount++;
+      trackMap[key].seasons.add(r.season);
+
+      const singleSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [r] }), r.season);
+      (singleSt.drivers || []).forEach(d => {
+        if (!trackMap[key].drivers[d.pilot]) {
+          trackMap[key].drivers[d.pilot] = {
+            pilot: d.pilot,
+            team: d.currentTeam || "",
+            points: 0,
+            wins: 0,
+            podiums: 0,
+            races: 0
+          };
+        }
+        const entry = trackMap[key].drivers[d.pilot];
+        entry.points += d.points || 0;
+        entry.wins += d.wins || 0;
+        entry.podiums += d.podiums || 0;
+        entry.races += d.races || 0;
+        if (d.currentTeam) entry.team = d.currentTeam;
+      });
+    });
+
+    const tracks = Object.values(trackMap).map(t => {
+      const lb = Object.values(t.drivers)
+        .filter(d => d.points > 0)
+        .sort((a, b) => b.points - a.points || b.wins - a.wins || b.podiums - a.podiums);
+      return {
+        name: t.name,
+        raceCount: t.raceCount,
+        seasons: Array.from(t.seasons),
+        king: lb[0] || null,
+        top3: lb.slice(0, 3)
+      };
+    }).filter(t => t.king).sort((a, b) => b.raceCount - a.raceCount || a.name.localeCompare(b.name, "tr"));
+
+    // Overall Track Kings Crown Count (who is King of the most tracks?)
+    const crownCounts = {};
+    tracks.forEach(t => {
+      if (!t.king) return;
+      if (!crownCounts[t.king.pilot]) crownCounts[t.king.pilot] = { pilot: t.king.pilot, team: t.king.team, tracks: [] };
+      crownCounts[t.king.pilot].tracks.push(t.name.replace(/\s*GP$/i, ""));
+    });
+    const topCrownHolders = Object.values(crownCounts).sort((a, b) => b.tracks.length - a.tracks.length).slice(0, 5);
+
+    const q = (trackKingsQuery || "").toLocaleLowerCase("tr-TR").trim();
+    const visibleTracks = q
+      ? tracks.filter(t => t.name.toLocaleLowerCase("tr-TR").includes(q) || t.top3.some(d => d.pilot.toLocaleLowerCase("tr-TR").includes(q)))
+      : tracks;
+
+    const cardsHtml = visibleTracks.map(t => {
+      const k = t.king;
+      const ktm = window.getTeamMeta(k.team);
+      const medals = ["🥇", "🥈", "🥉"];
+
+      return `
+        <div class="panel-obsidian rounded-2xl p-4 sm:p-5 space-y-3.5 border border-white/10 hover:border-amber-400/45 transition flex flex-col justify-between">
+          <div class="space-y-3">
+            <!-- Track Header -->
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderGpFlagImg(t.name, "w-8 h-5 rounded object-cover border border-white/20 shrink-0")}
+                <div class="min-w-0">
+                  <h3 class="font-racing italic font-black text-base sm:text-lg text-white uppercase truncate">${t.name}</h3>
+                  <div class="font-mono text-[10px] text-slate-400">${t.raceCount} Yarış • ${getGpCountryInfo(t.name).country}</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/40 font-mono text-[9.5px] font-black text-amber-300 shrink-0">👑 KRAL</span>
+            </div>
+
+            <!-- #1 Track King Spotlight -->
+            <div onclick="window.F1TRApp.openPilotProfile('${k.pilot}')" class="cursor-pointer king-crown-box rounded-xl p-3 flex items-center justify-between gap-2 hover:brightness-110 transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border" style="background:${ktm.logoBg};border-color:${ktm.color}66;">
+                  ${window.renderTeamLogoImg(k.team, "h-4 w-auto max-w-[22px] object-contain shrink-0")}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-mono text-[9px] font-black uppercase tracking-[0.16em] text-amber-300">👑 PİSTİN KRALI</div>
+                  <div class="font-racing italic font-black text-lg text-white truncate">${k.pilot}</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-racing font-black text-2xl text-amber-300 leading-none tnum">${k.points}<span class="text-xs ml-0.5">p</span></div>
+                <div class="font-mono text-[9.5px] text-slate-300 mt-0.5">${k.wins}G • ${k.podiums}P</div>
+              </div>
+            </div>
+
+            <!-- Top 3 Leaderboard -->
+            <div class="space-y-1.5">
+              ${t.top3.map((d, idx) => {
+                const tm = window.getTeamMeta(d.team);
+                return `
+                  <div onclick="window.F1TRApp.openPilotProfile('${d.pilot}')" class="cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/40 hover:bg-white/[0.06] border border-white/[0.05] transition">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-xs w-5 text-center shrink-0">${medals[idx]}</span>
+                      <span class="w-1 h-4 rounded-full shrink-0" style="background:${tm.color};"></span>
+                      <span class="font-racing italic font-bold text-sm ${idx === 0 ? 'text-amber-300' : 'text-white'} truncate">${d.pilot}</span>
+                    </div>
+                    <div class="font-mono text-xs font-bold shrink-0 tnum ${idx === 0 ? 'text-amber-300' : 'text-slate-300'}">${d.points}p</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="space-y-5">
+        <!-- Header -->
+        <div class="panel-obsidian rounded-2xl p-5 border-l-4 border-l-amber-400 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">F1TR TÜM ZAMANLAR • PİST BAZLI LİDERLİK</div>
+            <h2 class="font-racing italic font-black text-2xl sm:text-3xl uppercase text-white mt-0.5">👑 PİST KRALLARI</h2>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input type="text" value="${trackKingsQuery}" oninput="window.F1TRApp.setTrackKingsQuery(this.value)"
+                   placeholder="Pist veya pilot ara..." class="f1-input text-xs sm:w-56">
+          </div>
+        </div>
+
+        <!-- En Çok Pist Kralı Olanlar -->
+        ${topCrownHolders.length ? `
+          <div class="panel-obsidian rounded-2xl p-4 space-y-2.5">
+            <div class="font-racing text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">🏆 EN ÇOK PİSTİN KRALI OLAN PİLOTLAR</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              ${topCrownHolders.map((c, i) => `
+                <div onclick="window.F1TRApp.openPilotProfile('${c.pilot}')" class="cursor-pointer p-3 rounded-xl bg-black/45 hover:bg-white/[0.06] border ${i === 0 ? 'border-amber-400/50' : 'border-white/10'} transition">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-racing italic font-bold text-sm text-white truncate">${c.pilot}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-mono text-[10px] font-black shrink-0">👑 ${c.tracks.length}</span>
+                  </div>
+                  <div class="font-mono text-[9.5px] text-slate-400 truncate mt-1" title="${c.tracks.join(', ')}">${c.tracks.join(" • ")}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <!-- Track Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${cardsHtml || `<div class="col-span-full panel-obsidian rounded-2xl p-10 text-center text-slate-400">Eşleşen pist veya pilot bulunamadı.</div>`}
+        </div>
+      </div>
+    `;
+  }
+
   function renderCurrentTab() {
     renderNav();
     window.F1TRNews.renderTicker(stateData);
@@ -1626,6 +1791,7 @@ window.F1TRApp = (function() {
     else if (activeTab === "h2h") renderH2H(main);
     else if (activeTab === "minilig") renderMiniLig(main);
     else if (activeTab === "champions") renderChampions(main);
+    else if (activeTab === "trackkings") renderTrackKings(main);
     else if (activeTab === "news") window.F1TRNews.renderView(main, stateData);
     else if (activeTab === "sim") { if (window.F1TRSim) window.F1TRSim.renderView(main, stateData); }
     else if (activeTab === "live") window.F1TRLive.renderView(main, stateData);
@@ -2113,6 +2279,7 @@ window.F1TRApp = (function() {
       if (next >= 0 && next < races.length) { weeklyRaceIdx = next; renderCurrentTab(); }
     },
     setWeeklyViewMode(m) { weeklyViewMode = m; renderCurrentTab(); },
+    setTrackKingsQuery(q) { trackKingsQuery = q; renderCurrentTab(); },
     setH2HMode(m) { h2hMode = m; renderCurrentTab(); },
     setMiniLig(k) { miniLigKey = k; renderCurrentTab(); },
     setMiniLigSub(s) { miniLigSub = s; renderCurrentTab(); },

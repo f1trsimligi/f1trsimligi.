@@ -1,190 +1,264 @@
 /* ==========================================================================
-   F1TR Haberler, Son Dakika Bandı & Padok Post Modülü
+   F1TR Haberler & Paddock Post — F1 Renkli Editoryal Tasarım (v3.0)
    ========================================================================== */
 
 window.F1TRNews = (function() {
-  let activeCategory = "TÜMÜ";
+  let activeCategory = "ALL";
+  let lastData = null;
 
-  const CAT_STYLES = {
-    "SON DAKİKA": "bg-red-600/20 text-red-300 border-red-500/40",
-    "TRANSFER": "bg-cyan-500/15 text-cyan-300 border-cyan-400/35",
-    "RÖPORTAJ": "bg-amber-400/15 text-amber-300 border-amber-400/35",
-    "YARIŞ RAPORU": "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
-    "ALL-STAR KULİS": "bg-purple-500/15 text-purple-300 border-purple-400/35"
-  };
-
-  function getCatClass(cat) {
-    return CAT_STYLES[cat] || "bg-white/10 text-slate-300 border-white/15";
+  function getCatStyle(cat) {
+    const c = (cat || "HABER").toLocaleUpperCase("tr-TR");
+    if (c.includes("SON DAKİKA") || c.includes("BREAKING")) {
+      return {
+        label: cat || "SON DAKİKA",
+        icon: "🚨",
+        accent: "#E10600",
+        pillCls: "bg-[#E10600] text-white shadow-[0_0_16px_rgba(225,6,0,0.45)]",
+        borderCls: "border-[#E10600]/45 hover:border-[#E10600]",
+        glow: "linear-gradient(135deg, rgba(225,6,0,0.22) 0%, rgba(13,16,23,0.96) 58%, #090B10 100%)",
+        textCls: "text-red-400"
+      };
+    }
+    if (c.includes("RÖPORTAJ")) {
+      return {
+        label: cat || "RÖPORTAJ",
+        icon: "🎙️",
+        accent: "#06B6D4",
+        pillCls: "bg-cyan-500/20 text-cyan-300 border border-cyan-400/50",
+        borderCls: "border-cyan-500/35 hover:border-cyan-400/75",
+        glow: "linear-gradient(135deg, rgba(6,182,212,0.18) 0%, rgba(13,16,23,0.96) 58%, #090B10 100%)",
+        textCls: "text-cyan-300"
+      };
+    }
+    if (c.includes("TRANSFER") || c.includes("KULİS")) {
+      return {
+        label: cat || "TRANSFER",
+        icon: "🔁",
+        accent: "#A855F7",
+        pillCls: "bg-purple-500/20 text-purple-300 border border-purple-400/50",
+        borderCls: "border-purple-500/35 hover:border-purple-400/75",
+        glow: "linear-gradient(135deg, rgba(168,85,247,0.18) 0%, rgba(13,16,23,0.96) 58%, #090B10 100%)",
+        textCls: "text-purple-300"
+      };
+    }
+    if (c.includes("ANALİZ") || c.includes("YARIŞ")) {
+      return {
+        label: cat || "ANALİZ",
+        icon: "📊",
+        accent: "#F59E0B",
+        pillCls: "bg-amber-400/20 text-amber-300 border border-amber-400/50",
+        borderCls: "border-amber-400/35 hover:border-amber-400/75",
+        glow: "linear-gradient(135deg, rgba(245,158,11,0.18) 0%, rgba(13,16,23,0.96) 58%, #090B10 100%)",
+        textCls: "text-amber-300"
+      };
+    }
+    return {
+      label: cat || "PADOK",
+      icon: "🏁",
+      accent: "#10B981",
+      pillCls: "bg-emerald-500/20 text-emerald-300 border border-emerald-400/45",
+      borderCls: "border-emerald-500/30 hover:border-emerald-400/70",
+      glow: "linear-gradient(135deg, rgba(16,185,129,0.15) 0%, rgba(13,16,23,0.96) 58%, #090B10 100%)",
+      textCls: "text-emerald-300"
+    };
   }
 
   function renderTicker(data) {
-    const el = document.getElementById("breakingTickerBar");
-    if (!el) return;
-    const items = (data.news || []).filter(n => n.breaking);
+    lastData = data;
+    const bar = document.getElementById("breakingTicker");
+    const track = document.getElementById("tickerTrack");
+    if (!bar || !track) return;
+    const items = (data && data.news) ? data.news.filter(n => n.breaking) : [];
     if (!items.length) {
-      el.classList.add("hidden");
+      bar.classList.add("hidden");
       return;
     }
-    el.classList.remove("hidden");
-    const strip = items.map(n => `
-      <button onclick="window.F1TRNews.openArticle('${n.id}')" class="inline-flex items-center gap-2.5 px-6 text-xs text-slate-200 hover:text-white transition whitespace-nowrap">
-        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-        <span class="font-racing font-bold text-red-400 uppercase tracking-wider">[${n.category}]</span>
-        <span class="font-medium">${n.title}</span>
+    bar.classList.remove("hidden");
+    const html = items.map(n => `
+      <button onclick="window.F1TRNews.openArticle('${n.id}')" class="inline-flex items-center gap-2 mx-6 text-xs text-slate-100 hover:text-amber-300 transition">
+        <span class="px-1.5 py-0.5 rounded bg-[#E10600] text-white font-racing text-[9px] font-bold uppercase tracking-wider">${n.category || "SON DAKİKA"}</span>
+        <span class="font-semibold">${n.title}</span>
+      </button>
+    `).join('<span class="text-red-500/50">•</span>');
+    track.innerHTML = html + html;
+  }
+
+  function formatBodyHtml(body) {
+    if (!body) return "";
+    return body.split(/\n\n+/).map(p => {
+      const trimmed = p.trim();
+      if (!trimmed) return "";
+      if (trimmed.length < 75 && !trimmed.endsWith(".") && !trimmed.startsWith('"')) {
+        return `<h4 class="font-racing italic font-black text-base sm:text-lg text-white pt-2 border-l-4 border-[#E10600] pl-3">${trimmed}</h4>`;
+      }
+      return `<p class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">${trimmed.replace(/\n/g, "<br>")}</p>`;
+    }).join("");
+  }
+
+  function openArticle(id) {
+    const data = lastData || (window.F1TRApp && window.F1TRApp.getStateData());
+    const item = ((data && data.news) || []).find(n => n.id === id);
+    if (!item) return;
+
+    const st = getCatStyle(item.category);
+    let modal = document.getElementById("f1trNewsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "f1trNewsModal";
+      modal.className = "fixed inset-0 z-[90] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6";
+      modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+      document.body.appendChild(modal);
+    }
+
+    const pilotChips = (item.pilots || []).map(p => `
+      <button onclick="document.getElementById('f1trNewsModal')?.remove(); window.F1TRApp.openPilotProfile('${p}')"
+              class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-[#E10600]/25 border border-white/10 hover:border-[#E10600]/60 font-mono text-[11px] font-bold text-slate-200 transition">
+        ${p}
       </button>
     `).join("");
 
-    document.getElementById("breakingTickerTrack").innerHTML = strip + strip;
+    modal.innerHTML = `
+      <div class="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0B0E14] shadow-2xl relative">
+        <div class="h-1.5 w-full" style="background:linear-gradient(90deg, ${st.accent}, #F59E0B, ${st.accent});"></div>
+        <div class="p-5 sm:p-7 space-y-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg font-racing text-[10px] font-black uppercase tracking-widest ${st.pillCls}">${st.icon} ${st.label}</span>
+              <span class="font-mono text-[11px] text-slate-400">${item.date || ""}</span>
+              ${item.author ? `<span class="font-mono text-[11px] text-cyan-400 font-semibold">${item.author}</span>` : ""}
+            </div>
+            <button onclick="document.getElementById('f1trNewsModal')?.remove()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm shrink-0">✕</button>
+          </div>
+
+          <h2 class="font-racing italic font-black text-2xl sm:text-3xl text-white leading-tight">${item.title}</h2>
+          ${item.summary ? `<div class="p-3.5 rounded-xl bg-white/[0.04] border-l-4 text-sm italic text-slate-300" style="border-color:${st.accent};">${item.summary}</div>` : ""}
+          ${item.image ? `<img src="${item.image}" alt="${item.title}" class="w-full max-h-72 object-cover rounded-xl border border-white/10">` : ""}
+
+          <div class="space-y-3.5 pt-1">${formatBodyHtml(item.body)}</div>
+
+          ${pilotChips ? `
+            <div class="pt-4 border-t border-white/10 space-y-2">
+              <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400">İLGİLİ PİLOTLAR</div>
+              <div class="flex flex-wrap gap-2">${pilotChips}</div>
+            </div>
+          ` : ""}
+        </div>
+      </div>
+    `;
   }
 
   function renderView(container, data) {
-    const allNews = [...(data.news || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    const categories = ["TÜMÜ", "SON DAKİKA", "TRANSFER", "RÖPORTAJ", "YARIŞ RAPORU", "ALL-STAR KULİS"];
-    const filtered = activeCategory === "TÜMÜ" ? allNews : allNews.filter(n => n.category === activeCategory);
+    lastData = data;
+    const allNews = (data && data.news) ? data.news.slice() : [];
 
-    const catPills = categories.map(cat => `
-      <button onclick="window.F1TRNews.setCategory('${cat}')"
-              class="px-3 py-1.5 rounded-lg text-xs font-racing font-bold uppercase tracking-wider transition ${activeCategory === cat ? 'bg-red-600 text-white shadow' : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'}">
-        ${cat}
-      </button>
-    `).join("");
-
-    if (!filtered.length) {
-      container.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap gap-2">${catPills}</div>
-            <button onclick="window.F1TRApp.openAdmin('news')" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-racing font-bold uppercase tracking-wider text-white">+ Haber Yayınla</button>
-          </div>
-          <div class="panel-obsidian rounded-2xl p-10 text-center text-slate-400 text-sm">Bu kategoride henüz haber bulunmuyor.</div>
-        </div>
-      `;
-      return;
-    }
+    // Build category filter tabs
+    const cats = ["ALL", ...Array.from(new Set(allNews.map(n => (n.category || "PADOK").toLocaleUpperCase("tr-TR"))))];
+    const filtered = activeCategory === "ALL"
+      ? allNews
+      : allNews.filter(n => (n.category || "PADOK").toLocaleUpperCase("tr-TR") === activeCategory);
 
     const hero = filtered[0];
     const rest = filtered.slice(1);
 
-    container.innerHTML = `
-      <div class="space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5">${catPills}</div>
-          <button onclick="window.F1TRApp.openAdmin('news')" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-racing font-bold uppercase tracking-wider text-white shadow transition">+ Yeni Haber / Röportaj Ekle</button>
-        </div>
+    const heroHtml = hero ? (() => {
+      const st = getCatStyle(hero.category);
+      const pilots = (hero.pilots || []).map(p => `
+        <button onclick="event.stopPropagation(); window.F1TRApp.openPilotProfile('${p}')" class="px-2 py-0.5 rounded bg-black/50 hover:bg-white/15 border border-white/15 font-mono text-[10px] font-bold text-slate-200 transition">${p}</button>
+      `).join("");
 
-        <!-- Hero Featured Story -->
+      return `
         <article onclick="window.F1TRNews.openArticle('${hero.id}')"
-                 class="panel-obsidian rounded-2xl overflow-hidden cursor-pointer group border border-white/10 hover:border-red-500/40 transition">
-          <div class="grid grid-cols-1 lg:grid-cols-12">
-            ${hero.image ? `
-              <div class="lg:col-span-5 bg-black/50 min-h-[220px] overflow-hidden">
-                <img src="${hero.image}" alt="${hero.title}" class="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300">
+                 class="cursor-pointer rounded-2xl border ${st.borderCls} overflow-hidden transition group relative shadow-2xl"
+                 style="background:${st.glow};">
+          <div class="h-1.5 w-full f1-racing-stripe"></div>
+          <div class="p-5 sm:p-7 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1 rounded-lg font-racing text-[10px] font-black uppercase tracking-[0.16em] ${st.pillCls}">${st.icon} ${st.label}</span>
+                ${hero.breaking ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E10600]/20 border border-[#E10600]/50 font-mono text-[10px] font-bold text-red-300"><span class="w-1.5 h-1.5 rounded-full bg-[#E10600] animate-ping"></span>MANŞET</span>` : ""}
               </div>
-            ` : `
-              <div class="lg:col-span-4 p-6 flex flex-col justify-between bg-gradient-to-br from-red-600/20 via-[#111520] to-[#0A0C12] border-b lg:border-b-0 lg:border-r border-white/[0.07]">
-                <div class="font-racing text-[11px] uppercase tracking-[0.22em] text-red-400 font-bold">THE PADDOCK POST • MANŞET</div>
-                <div class="my-6">
-                  <div class="font-racing text-4xl font-black italic text-white/15 tracking-tight">F1TR</div>
-                  <div class="font-racing text-xs uppercase tracking-[0.18em] text-slate-400 mt-1">${hero.date || ""} • ${hero.author || "@the_paddock_post"}</div>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${(hero.pilots || []).map(p => `<span class="px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono text-slate-200">${p}</span>`).join("")}
-                </div>
-              </div>
-            `}
-            <div class="${hero.image ? 'lg:col-span-7' : 'lg:col-span-8'} p-6 sm:p-7 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center gap-2.5 mb-3">
-                  <span class="px-2.5 py-0.5 rounded-md border text-[10px] font-racing font-bold uppercase tracking-widest ${getCatClass(hero.category)}">${hero.category}</span>
-                  <span class="text-xs text-slate-500 font-mono">${hero.date || ""}</span>
-                </div>
-                <h2 class="font-racing text-xl sm:text-2xl font-bold text-white group-hover:text-red-300 transition leading-snug">${hero.title}</h2>
-                <p class="text-sm text-slate-300 mt-3 leading-relaxed">${hero.summary}</p>
-              </div>
-              <div class="flex items-center justify-between pt-5 mt-5 border-t border-white/[0.06]">
-                <span class="text-xs text-slate-400">Yazar: <b class="text-slate-200">${hero.author || "@the_paddock_post"}</b></span>
-                <span class="font-racing text-xs font-bold uppercase tracking-wider text-red-400 group-hover:translate-x-1 transition">Haberin Tamamını Oku →</span>
-              </div>
+              <div class="font-mono text-[11px] text-slate-400">${hero.date || ""} • <span class="text-cyan-400 font-semibold">${hero.author || "@the_paddock_post"}</span></div>
+            </div>
+
+            <h3 class="font-racing italic font-black text-2xl sm:text-4xl text-white group-hover:text-amber-300 transition leading-[1.12]">${hero.title}</h3>
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-4xl">${hero.summary || ""}</p>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+              <div class="flex flex-wrap items-center gap-1.5">${pilots}</div>
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E10600] group-hover:bg-red-500 text-white font-racing text-xs font-black uppercase tracking-wider shadow-lg transition">
+                Haberi Oku <span>→</span>
+              </span>
             </div>
           </div>
         </article>
+      `;
+    })() : `<div class="panel-obsidian rounded-2xl p-10 text-center text-slate-400">Bu kategoride henüz haber yok.</div>`;
 
-        <!-- News Cards Grid -->
-        ${rest.length ? `
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${rest.map(n => `
-              <article onclick="window.F1TRNews.openArticle('${n.id}')"
-                       class="panel-obsidian rounded-2xl p-5 cursor-pointer hover:border-white/20 transition flex flex-col justify-between group">
-                <div>
-                  ${n.image ? `<img src="${n.image}" alt="${n.title}" class="w-full h-44 object-cover rounded-xl mb-4 border border-white/10">` : ""}
-                  <div class="flex items-center justify-between gap-2 mb-2.5">
-                    <span class="px-2 py-0.5 rounded-md border text-[10px] font-racing font-bold uppercase tracking-widest ${getCatClass(n.category)}">${n.category}</span>
-                    <span class="text-[11px] font-mono text-slate-500">${n.date || ""}</span>
-                  </div>
-                  <h3 class="font-racing text-base sm:text-lg font-bold text-white group-hover:text-red-300 transition leading-snug">${n.title}</h3>
-                  <p class="text-xs text-slate-400 mt-2 leading-relaxed">${n.summary}</p>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-4 mt-4 border-t border-white/[0.06]">
-                  <div class="flex flex-wrap gap-1">
-                    ${(n.pilots || []).slice(0, 3).map(p => `<span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-mono text-slate-300">${p}</span>`).join("")}
-                  </div>
-                  <span class="text-[11px] font-racing font-bold text-slate-300 group-hover:text-white">Oku →</span>
-                </div>
-              </article>
-            `).join("")}
-          </div>
-        ` : ""}
-      </div>
-    `;
-  }
+    const gridHtml = rest.map(n => {
+      const st = getCatStyle(n.category);
+      const pilots = (n.pilots || []).slice(0, 3).map(p => `
+        <button onclick="event.stopPropagation(); window.F1TRApp.openPilotProfile('${p}')" class="px-2 py-0.5 rounded bg-black/50 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 transition">${p}</button>
+      `).join("");
 
-  function openArticle(id) {
-    const data = window.F1TRApp.getData();
-    const article = (data.news || []).find(n => n.id === id);
-    if (!article) return;
-
-    const modal = document.getElementById("genericModal");
-    const content = document.getElementById("genericModalBody");
-    const paragraphs = (article.body || article.summary || "").split("\n").filter(Boolean).map(p => `<p class="text-sm text-slate-200 leading-relaxed">${p}</p>`).join("");
-
-    content.innerHTML = `
-      <div class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-md border text-[10px] font-racing font-bold uppercase tracking-widest ${getCatClass(article.category)}">${article.category}</span>
-            <span class="text-xs font-mono text-slate-400">${article.date || ""}</span>
-          </div>
-          <button onclick="window.F1TRApp.closeModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-bold">✕</button>
-        </div>
-        <h2 class="font-racing text-xl sm:text-2xl font-bold text-white leading-tight">${article.title}</h2>
-        ${article.image ? `<img src="${article.image}" class="w-full max-h-[380px] object-contain rounded-xl bg-black/50 border border-white/10">` : ""}
-        <div class="space-y-3 pt-1">${paragraphs}</div>
-        ${(article.pilots && article.pilots.length) ? `
-          <div class="pt-4 border-t border-white/10">
-            <div class="text-[10px] font-racing uppercase tracking-widest text-slate-400 mb-2">HABERDE GEÇEN PİLOTLAR (PROFİLE GİT)</div>
-            <div class="flex flex-wrap gap-2">
-              ${article.pilots.map(p => `
-                <button onclick="window.F1TRApp.openPilotProfile('${p}')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-mono text-slate-200 transition">${p}</button>
-              `).join("")}
+      return `
+        <article onclick="window.F1TRNews.openArticle('${n.id}')"
+                 class="cursor-pointer rounded-2xl border ${st.borderCls} overflow-hidden flex flex-col justify-between transition group"
+                 style="background:${st.glow};">
+          <div>
+            <div class="h-1 w-full" style="background:${st.accent};"></div>
+            <div class="p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-md font-racing text-[9.5px] font-black uppercase tracking-wider ${st.pillCls}">${st.icon} ${st.label}</span>
+                <span class="font-mono text-[10px] text-slate-400">${n.date || ""}</span>
+              </div>
+              <h4 class="font-racing italic font-black text-lg sm:text-xl text-white group-hover:text-amber-300 transition leading-snug">${n.title}</h4>
+              <p class="text-xs sm:text-sm text-slate-300/90 leading-relaxed line-clamp-3">${n.summary || ""}</p>
             </div>
           </div>
-        ` : ""}
-        <div class="flex items-center justify-between pt-3 border-t border-white/10 text-xs text-slate-500">
-          <span>Kaynak: ${article.author || "@the_paddock_post"}</span>
-          <button onclick="window.F1TRApp.deleteNews('${article.id}')" class="text-red-400/70 hover:text-red-300 text-[11px]">Haberi Sil</button>
+          <div class="px-5 py-3 bg-black/35 border-t border-white/[0.06] flex items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1">${pilots}</div>
+            <span class="font-racing text-[11px] font-bold uppercase ${st.textCls} group-hover:translate-x-0.5 transition shrink-0">Oku →</span>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="space-y-5">
+        <!-- F1 Paddock Press Header -->
+        <div class="panel-obsidian rounded-2xl p-5 border-l-4 border-l-[#E10600] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-[#E10600] text-white font-racing text-[9.5px] font-black uppercase tracking-widest">F1TR PRESS</span>
+              <span class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">THE PADDOCK POST • RESMİ HABER MERKEZİ</span>
+            </div>
+            <h2 class="font-racing italic font-black text-2xl sm:text-3xl uppercase text-white mt-1">PADOK HABERLERİ & RÖPORTAJLAR</h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${cats.map(c => `
+              <button onclick="window.F1TRNews.setCategory('${c}')"
+                      class="px-3 py-1.5 rounded-xl font-racing text-[11px] font-bold uppercase tracking-wider transition ${activeCategory === c ? 'bg-[#E10600] text-white shadow' : 'bg-white/[0.06] text-slate-300 hover:bg-white/15'}">
+                ${c === "ALL" ? "Tümü" : c}
+              </button>
+            `).join("")}
+          </div>
         </div>
+
+        ${heroHtml}
+
+        ${rest.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${gridHtml}</div>` : ""}
       </div>
     `;
-    modal.classList.remove("hidden");
   }
 
   return {
     renderTicker,
     renderView,
     openArticle,
-    setCategory(cat) {
-      activeCategory = cat;
-      window.F1TRApp.renderCurrentTab();
+    setCategory(c) {
+      activeCategory = c;
+      window.F1TRApp.refreshView();
     }
   };
 })();

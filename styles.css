@@ -474,3 +474,22 @@ thead .sticky-col-pilot {
 .gp-strip-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(34, 211, 238, 0.72);
 }
+
+
+/* ==========================================================================
+   v3.0 F1 HABERLER & PİST KRALLARI STİLLERİ
+   ========================================================================== */
+.f1-racing-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    #E10600,
+    #E10600 12px,
+    #991B1B 12px,
+    #991B1B 24px
+  );
+}
+.king-crown-box {
+  background: linear-gradient(120deg, rgba(251, 191, 36, 0.22) 0%, rgba(217, 119, 6, 0.08) 55%, rgba(0, 0, 0, 0.45) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.14);
+}
