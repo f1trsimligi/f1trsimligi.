@@ -1174,7 +1174,7 @@ window.F1TRApp = (function() {
     if (weeklyViewMode === "wcc") {
       const prevTeamRank = {};
       (prevSt.teams || []).forEach((t, i) => { prevTeamRank[t.team] = i + 1; });
-      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace] }), weeklySeason);
+      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace], rosterPoints: {}, pointAdjustments: [] }), weeklySeason);
       const thisTeamPts = {};
       (onlyThisSt.teams || []).forEach(t => { thisTeamPts[t.team] = t.points; });
       const leaderTeamPts = curSt.teams[0] ? curSt.teams[0].points : 0;
@@ -1233,7 +1233,7 @@ window.F1TRApp = (function() {
 
       const thisRacePtsMap = {};
       const thisRacePosMap = {};
-      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace] }), weeklySeason);
+      const onlyThisSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [selectedRace], rosterPoints: {}, pointAdjustments: [] }), weeklySeason);
       onlyThisSt.drivers.forEach(d => { thisRacePtsMap[d.pilot] = d.points; });
       (selectedRace.results || []).forEach((res, idx) => {
         thisRacePosMap[res.pilot] = res.dnf ? "DNF" : `P${idx + 1}`;
@@ -1633,7 +1633,7 @@ window.F1TRApp = (function() {
       trackMap[key].raceCount++;
       trackMap[key].seasons.add(r.season);
 
-      const singleSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [r] }), r.season);
+      const singleSt = window.F1TREngine.computeStandings(Object.assign({}, stateData, { races: [r], rosterPoints: {}, pointAdjustments: [] }), r.season);
       (singleSt.drivers || []).forEach(d => {
         if (!trackMap[key].drivers[d.pilot]) {
           trackMap[key].drivers[d.pilot] = {
